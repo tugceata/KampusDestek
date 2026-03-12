@@ -3,12 +3,18 @@ CREATE TABLE users (
     email VARCHAR(255) UNIQUE NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     anonymous_name VARCHAR(50) UNIQUE NOT NULL,
-    department VARCHAR(100) NOT NULL,
-    grade INTEGER NOT NULL CHECK (grade BETWEEN 1 AND 4),
+    department VARCHAR(100), -- NOT NULL kaldırıldı
+    grade INTEGER,           -- NOT NULL kaldırıldı
     role VARCHAR(20) NOT NULL DEFAULT 'ogrenci' CHECK (role IN ('ogrenci', 'pdr_uzmani', 'admin')),
     is_verified BOOLEAN DEFAULT FALSE,
     motivation_index INTEGER DEFAULT 0,
-    created_at TIMESTAMP DEFAULT NOW()
+    created_at TIMESTAMP DEFAULT NOW(),
+
+    CONSTRAINT chk_role_requirements CHECK (
+        (role = 'ogrenci' AND department IS NOT NULL AND grade IS NOT NULL AND grade BETWEEN 1 AND 4)
+        OR 
+        (role IN ('pdr_uzmani', 'admin')) 
+    )
 );
 
 -- Mood kayitlari
