@@ -36,5 +36,9 @@ def execute_db(sql, params=None):
             
         return None
         
+    except Exception as e:
+        conn.rollback()
+        raise e
+        
     finally:
         conn.close()
