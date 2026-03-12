@@ -30,11 +30,11 @@ def execute_db(sql, params=None):
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         cur.execute(sql, params)
         conn.commit()
-        # INSERT ise eklenen kaydi dondur
-        try:
-            result = cur.fetchone()
-            return result
-        except Exception:
-            return None
+        
+        if cur.description is not None:
+            return cur.fetchone()
+            
+        return None
+        
     finally:
         conn.close()
