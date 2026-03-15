@@ -1,6 +1,6 @@
 # KampusDestek Backend
 
-Flask + PostgreSQL backend API
+Flask + SQLAlchemy + PostgreSQL backend API
 
 ## Kurulum
 
@@ -9,9 +9,6 @@ Flask + PostgreSQL backend API
 ```bash
 # PostgreSQL'de veritabani olustur
 createdb kampusdestek
-
-# Tablolari ve baslangic verilerini yukle
-psql -d kampusdestek -f schema.sql
 ```
 
 ### 2. Python Bagimliliklari
@@ -33,6 +30,7 @@ cp .env.example .env
 python app.py
 ```
 
+Tablolar ve baslangic verileri (30 motivasyon mesaji) otomatik olusturulur.
 API http://localhost:5000 adresinde calisir.
 
 ## API Endpoint'leri
@@ -73,8 +71,8 @@ API http://localhost:5000 adresinde calisir.
 
 ```
 kampusdestek-backend/
-  app.py              # Ana Flask uygulamasi
-  schema.sql          # Veritabani semasi + baslangic verileri
+  app.py              # Ana Flask uygulamasi + konfigurasyon
+  models.py           # SQLAlchemy ORM modelleri + baslangic verileri
   requirements.txt    # Python bagimliliklari
   .env.example        # Ortam degiskenleri sablonu
   routes/
@@ -84,6 +82,21 @@ kampusdestek-backend/
     blog.py           # Blog CRUD
     pdr.py            # PDR paneli, motivasyon yonetimi
     admin.py          # Moderasyon, uyari, istatistik
-  utils/
-    db.py             # Veritabani baglanti helper'lari
 ```
+
+## Modeller (models.py)
+
+| Model              | Tablo               | Aciklama                        |
+|--------------------|---------------------|---------------------------------|
+| AuthUser           | auth_users          | E-posta ve sifre (giris icin)   |
+| User               | users               | Rol, bolum, sinif bilgileri     |
+| AnonymousProfile   | anonymous_profiles  | Anonim isim, motivasyon indexi  |
+| MoodEntry          | mood_entries        | Gunluk ruh hali kayitlari      |
+| CrisisAlert        | crisis_alerts       | 7+ gun olumsuz mood uyarilari  |
+| ForumPost          | forum_posts         | Forum paylasimlari              |
+| ForumComment       | forum_comments      | Forum yorumlari                 |
+| ForumVote          | forum_votes         | Upvote kayitlari                |
+| Report             | reports             | Icerik sikayetleri              |
+| BlogPost           | blog_posts          | PDR blog yazilari               |
+| MotivationMessage  | motivation_messages | Gunluk motivasyon mesajlari     |
+| Warning            | warnings            | Admin uyarilari                 |
