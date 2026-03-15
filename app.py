@@ -1,4 +1,14 @@
-##Flask + PostgreSQL API
+"""
+KampusDestek Backend
+====================
+Flask + SQLAlchemy + PostgreSQL
+
+Calistirmak icin:
+1. PostgreSQL'de 'kampusdestek' veritabani olusturun
+2. .env dosyasini doldurun
+3. pip install -r requirements.txt
+4. python app.py (tablolar otomatik olusturulur)
+"""
 
 from flask import Flask
 from flask_cors import CORS
@@ -6,6 +16,7 @@ from flask_jwt_extended import JWTManager
 from dotenv import load_dotenv
 import os
 from datetime import timedelta
+from models import db, seed_motivation_messages
 
 # .env dosyasini yukle
 load_dotenv()
@@ -14,13 +25,16 @@ load_dotenv()
 app = Flask(__name__)
 
 # Konfigurasyonlar
+app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/kampusdestek")
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["JWT_SECRET_KEY"] = os.getenv("JWT_SECRET_KEY", "dev-secret-key")
 app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=24)
 
 # CORS - React frontend'den gelen istekleri kabul et
 CORS(app, resources={r"/api/*": {"origins": "*"}})
 
-# JWT
+# Veritabani ve JWT baslat
+db.init_app(app)
 jwt = JWTManager(app)
 
 # Blueprint'leri kaydet
@@ -39,13 +53,13 @@ app.register_blueprint(pdr_bp, url_prefix="/api/pdr")
 app.register_blueprint(admin_bp, url_prefix="/api/admin")
 
 
-# Ana sayfa - API calistigini kontrol etmek icin
+# Ana sayfa
 @app.route("/")
 def index():
     return {"message": "KampusDestek API calisiyor!", "version": "1.0.0"}
 
 
-# Acil destek bilgileri (statik, auth gerekmez)
+# Acil destek bilgileri (auth gerekmez)
 @app.route("/api/emergency/info")
 def emergency_info():
     return {
@@ -71,6 +85,13 @@ def emergency_info():
         },
         "disclaimer": "Bu sayfa profesyonel destek yerine gecmez. Acil durumlarda 182'yi arayin.",
     }
+
+
+# Veritabani tablolarini olustur ve baslangic verilerini yukle
+with app.app_context():
+    db.create_all()
+    seed_motivation_messages()
+    print("Veritabani tablolari olusturuldu ve baslangic verileri yuklendi.")
 
 
 if __name__ == "__main__":
