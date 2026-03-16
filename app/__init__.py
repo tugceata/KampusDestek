@@ -1,0 +1,27 @@
+from flask import Flask
+from flask_migrate import Migrate
+from flask_jwt_extended import JWTManager
+
+# db tek bir yerde tanımlanır: app.models
+# Böylece tüm uygulama aynı SQLAlchemy örneğini kullanır
+from app.models import db
+
+migrate = Migrate()
+jwt = JWTManager()
+
+def create_app():
+    app = Flask(__name__)
+    app.config.from_object('app.config.Config')
+
+    db.init_app(app)
+    migrate.init_app(app, db)
+    jwt.init_app(app)
+
+    # Blueprint'leri import & register et
+    from app.routes.auth import auth_bp
+    from app.routes.mood import mood_bp
+
+    app.register_blueprint(auth_bp, url_prefix="/api/auth")
+    app.register_blueprint(mood_bp, url_prefix="/api/mood")
+
+    return app
