@@ -1,0 +1,131 @@
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { Button } from "@/components/ui/button";
+import { Phone } from "lucide-react";
+
+const steps5421 = [
+  { count: 5, sense: "gör", desc: "Etrafında gördüğün 5 şey" },
+  { count: 4, sense: "dokun", desc: "Dokunabildiğin 4 şey" },
+  { count: 3, sense: "duy", desc: "Duyduğun 3 ses" },
+  { count: 2, sense: "kokla", desc: "Koklayabildiğin 2 şey" },
+  { count: 1, sense: "tat", desc: "Tattığın 1 şey" },
+];
+
+export default function EmergencyPage() {
+  const [groundingStep, setGroundingStep] = useState(0);
+  const [breathPhase, setBreathPhase] = useState<"idle" | "active">("idle");
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-8">
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+        <h1 className="font-display text-2xl font-bold text-foreground mb-2">Acil Destek</h1>
+        <p className="text-muted-foreground">Sakin ol, buradayız. Aşağıdaki araçları kullanabilirsin.</p>
+      </motion.div>
+
+      {/* Breathing Exercise */}
+      <motion.div
+        className="bg-gradient-emergency rounded-2xl p-8 text-center"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+      >
+        <h2 className="font-display font-bold text-lg text-foreground mb-6">Nefes Egzersizi</h2>
+        <div className="flex justify-center mb-6">
+          <motion.div
+            className="w-32 h-32 rounded-full bg-secondary/30 border-4 border-secondary flex items-center justify-center"
+            animate={
+              breathPhase === "active"
+                ? { scale: [1, 1.5, 1.5, 1], transition: { duration: 12, repeat: Infinity, ease: "easeInOut" } }
+                : {}
+            }
+          >
+            <span className="text-foreground font-display font-bold text-sm">
+              {breathPhase === "idle" ? "Başla" : "Nefes Al"}
+            </span>
+          </motion.div>
+        </div>
+        <p className="text-sm text-muted-foreground mb-4">4 sn nefes al → 4 sn tut → 4 sn nefes ver</p>
+        <Button
+          variant="secondary"
+          onClick={() => setBreathPhase(breathPhase === "idle" ? "active" : "idle")}
+        >
+          {breathPhase === "idle" ? "Başlat" : "Durdur"}
+        </Button>
+      </motion.div>
+
+      {/* Grounding 5-4-3-2-1 */}
+      <motion.div
+        className="glass-card rounded-2xl p-6"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2 }}
+      >
+        <h2 className="font-display font-bold text-lg text-foreground mb-4">Topraklama Tekniği (5-4-3-2-1)</h2>
+        <div className="space-y-3">
+          {steps5421.map((s, i) => (
+            <button
+              key={s.count}
+              onClick={() => setGroundingStep(Math.max(groundingStep, i + 1))}
+              className={`w-full text-left p-4 rounded-xl transition-all ${
+                i < groundingStep
+                  ? "bg-secondary/15 text-secondary"
+                  : i === groundingStep
+                  ? "bg-primary/10 text-primary ring-1 ring-primary/30"
+                  : "bg-muted/50 text-muted-foreground"
+              }`}
+            >
+              <span className="font-bold text-lg mr-3">{s.count}</span>
+              <span className="font-medium">{s.desc}</span>
+              {i < groundingStep && <span className="float-right">✓</span>}
+            </button>
+          ))}
+        </div>
+        {groundingStep >= 5 && (
+          <p className="text-center text-secondary font-semibold mt-4">
+            🎉 Harika! Tüm adımları tamamladın.
+          </p>
+        )}
+      </motion.div>
+
+      {/* Crisis Hotlines */}
+      <motion.div
+        className="glass-card rounded-2xl p-6"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
+      >
+        <h2 className="font-display font-bold text-lg text-foreground mb-4">Kriz Hatları</h2>
+        <div className="space-y-3">
+          <a
+            href="tel:182"
+            className="flex items-center justify-between p-4 bg-emergency/10 rounded-xl hover:bg-emergency/20 transition-colors"
+          >
+            <div>
+              <p className="font-bold text-foreground">182 ALO Sosyal Destek</p>
+              <p className="text-sm text-muted-foreground">7/24 Hizmet</p>
+            </div>
+            <div className="w-12 h-12 rounded-full bg-emergency flex items-center justify-center">
+              <Phone className="w-5 h-5 text-emergency-foreground" />
+            </div>
+          </a>
+          <a
+            href="tel:+902128672500"
+            className="flex items-center justify-between p-4 bg-primary/10 rounded-xl hover:bg-primary/20 transition-colors"
+          >
+            <div>
+              <p className="font-bold text-foreground">Arel PDR Birimi</p>
+              <p className="text-sm text-muted-foreground">Mesai saatlerinde</p>
+            </div>
+            <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center">
+              <Phone className="w-5 h-5 text-primary-foreground" />
+            </div>
+          </a>
+        </div>
+      </motion.div>
+
+      <p className="text-xs text-muted-foreground text-center">
+        ⚠️ Bu sayfa profesyonel destek yerine geçmez. Acil durumlarda 182'yi arayın.
+      </p>
+    </div>
+  );
+}
