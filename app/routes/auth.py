@@ -1,8 +1,98 @@
-from flask import Blueprint
+from flask import Blueprint, request, jsonify
+from app.models import db, AuthUser, User
+from flask_jwt_extended import create_access_token
+import bcrypt
 
 auth_bp = Blueprint('auth_bp', __name__)
 
-# Örnek route
-@auth_bp.route("/test")
+
+# ─────────────────────────────────────────
+# POST /api/auth/register
+# ─────────────────────────────────────────
+@auth_bp.route("/register", methods=["POST"])
+def register():
+    data = request.get_json()
+
+    email    = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+
+    # 1) Alan kontrolü
+    if not email or not password:
+        return jsonify({"error": "Email ve şifre zorunludur."}), 400
+
+    # 2) @arel.edu.tr kontrolü
+    if not email.endswith("@arel.edu.tr"):
+        return jsonify({"error": "Sadece @arel.edu.tr uzantılı e-posta kabul edilir."}), 400
+
+    # 3) Şifre uzunluğu
+    if len(password) < 6:
+        return jsonify({"error": "Şifre en az 6 karakter olmalıdır."}), 400
+
+    # 4) Duplicate email kontrolü
+    if AuthUser.query.filter_by(email=email).first():
+        return jsonify({"error": "Bu e-posta adresi zaten kayıtlı."}), 409
+
+    # 5) Şifre hash'leme (bcrypt)
+    password_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+    # 6) AuthUser oluştur
+    auth_user = AuthUser(email=email, password_hash=password_hash)
+    db.session.add(auth_user)
+    db.session.flush()  # auth_user.id'yi almak için commit öncesi flush
+
+    # 7) User profili oluştur
+    user = User(auth_id=auth_user.id)
+    db.session.add(user)
+    db.session.commit()
+
+    return jsonify({
+        "message": "Kayıt başarılı.",
+        "user_id": user.id,
+        "email": auth_user.email
+    }), 201
+
+
+# ─────────────────────────────────────────
+# POST /api/auth/login
+# ─────────────────────────────────────────
+@auth_bp.route("/login", methods=["POST"])
+def login():
+    data = request.get_json()
+
+    email    = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+
+    # 1) Alan kontrolü
+    if not email or not password:
+        return jsonify({"error": "Email ve şifre zorunludur."}), 400
+
+    # 2) Kullanıcı var mı?
+    auth_user = AuthUser.query.filter_by(email=email).first()
+    if not auth_user:
+        return jsonify({"error": "E-posta veya şifre hatalı."}), 401
+
+    # 3) Şifre karşılaştırma
+    password_matches = bcrypt.checkpw(
+        password.encode("utf-8"),
+        auth_user.password_hash.encode("utf-8")
+    )
+    if not password_matches:
+        return jsonify({"error": "E-posta veya şifre hatalı."}), 401
+
+    # 4) JWT token üret (identity: auth_user.id)
+    token = create_access_token(identity=str(auth_user.id))
+
+    return jsonify({
+        "message": "Giriş başarılı.",
+        "access_token": token,
+        "user_id": auth_user.user.id if auth_user.user else None,
+        "email": auth_user.email
+    }), 200
+
+
+# ─────────────────────────────────────────
+# GET /api/auth/test  (canlılık kontrolü)
+# ─────────────────────────────────────────
+@auth_bp.route("/test", methods=["GET"])
 def test():
-    return {"message": "Auth route çalışıyor!"}
+    return jsonify({"message": "Auth route çalışıyor!"}), 200

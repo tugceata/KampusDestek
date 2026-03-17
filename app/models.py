@@ -37,7 +37,7 @@ class ForumCategory(enum.Enum):
 # ==================== KIMLIK DOGRULAMA ====================
 
 class AuthUser(db.Model):
-    """Giris bilgileri tablosu. E-posta ve sifre burada tutulur."""
+    """Giris bilgileri tablosu."""
     __tablename__ = "auth_users"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -107,6 +107,7 @@ class MoodEntry(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     mood_value = db.Column(db.Integer, nullable=False)  # 1-5 arasi
     note = db.Column(db.String(500))
+    mood_tag = db.Column(db.String(50))  # opsiyonel etiket: "anksiyet", "mutlu", "yorgun" vs.
     entry_date = db.Column(db.Date, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
