@@ -5,7 +5,7 @@ import { Shield, Heart, Users } from "lucide-react";
 
 export function LandingHero() {
   return (
-    <section className="relative pt-32 pb-20 px-4 bg-gradient-hero overflow-hidden">
+    <section className="relative pt-32 pb-20 px-4 bg-purple-50 overflow-hidden">
       {/* Decorative blobs */}
       <div className="absolute top-20 left-10 w-72 h-72 bg-primary/5 rounded-full blur-3xl" />
       <div className="absolute bottom-10 right-10 w-96 h-96 bg-secondary/5 rounded-full blur-3xl" />
@@ -40,10 +40,10 @@ export function LandingHero() {
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Button variant="hero" size="lg" className="px-8 py-6 text-lg" asChild>
+            <Button variant="hero" size="lg" className=" px-8 py-6 text-lg group hover:border-primary/50 hover:shadow-lg hover:shadow-primary/20 hover:-translate-y-1" asChild>
               <Link to="/kayit">Arel Mail ile Kayıt Ol</Link>
             </Button>
-            <Button variant="hero-outline" size="lg" className="px-8 py-6 text-lg" asChild>
+            <Button variant="hero-outline" size="lg" className=" px-8 py-6 text-lg group hover:border-primary/50 hover:shadow-lg hover:shadow-primary/20 hover:-translate-y-1" asChild>
               <Link to="/giris">Giriş Yap</Link>
             </Button>
           </div>
@@ -54,7 +54,7 @@ export function LandingHero() {
               <span className="text-sm font-medium">Anonim Destek</span>
             </div>
             <div className="flex items-center gap-2">
-              <Users className="w-5 h-5 text-secondary" />
+              <Users className="w-5 h-5 text-primary" />
               <span className="text-sm font-medium">Akran Desteği</span>
             </div>
             <div className="flex items-center gap-2">

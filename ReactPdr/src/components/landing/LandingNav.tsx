@@ -16,10 +16,10 @@ export function LandingNav() {
         </span>
         </Link>
         <div className="flex items-center gap-3">
-          <Button variant="hero-outline" size="lg" asChild>
+          <Button variant="hero-outline" size="lg" className="group hover:border-primary/50 hover:shadow-lg hover:shadow-primary/20 hover:-translate-y-1" asChild>
               <Link to="/giris">Giriş Yap</Link>
             </Button>
-          <Button variant="hero" size="lg" asChild>
+          <Button variant="hero" size="lg" className="group hover:border-primary/50 hover:shadow-lg hover:shadow-primary/20 hover:-translate-y-1" asChild>
             <Link to="/kayit">Kayıt Ol</Link>
           </Button>
           <Button variant="hero-outline" size="lg" className="group hover:border-primary/50 hover:bg-primary/5 hover:shadow-lg hover:shadow-primary/20 hover:-translate-y-1" asChild>
