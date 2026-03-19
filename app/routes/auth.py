@@ -1,20 +1,23 @@
 from flask import Blueprint, request, jsonify
-from app.models import db, AuthUser, User, UserRole
+from app.models import db, AuthUser, User, UserRole, AnonymousProfile
 from flask_jwt_extended import create_access_token
 import bcrypt
 
 auth_bp = Blueprint('auth_bp', __name__)
 
 
-# ─────────────────────────────────────────
+
 # POST /api/auth/register
-# ─────────────────────────────────────────
+
 @auth_bp.route("/register", methods=["POST"])
 def register():
     data = request.get_json()
 
     email    = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
+    username = (data.get("username") or "").strip()
+    department = (data.get("department") or "").strip()
+    year = data.get("year")
 
     # 1) Alan kontrolü
     if not email or not password:
@@ -45,8 +48,24 @@ def register():
     db.session.flush()  # auth_user.id'yi almak için commit öncesi flush
 
     # 7) User profili oluştur
-    user = User(auth_id=auth_user.id, role=role_enum)
+    try:
+        grade_val = int(year) if year else None
+    except ValueError:
+        grade_val = None
+
+    user = User(auth_id=auth_user.id, role=role_enum, department=department, grade=grade_val)
     db.session.add(user)
+    db.session.flush() # user.id'yi almak için
+
+    # 8) Anonim profil oluştur
+    if username:
+        if AnonymousProfile.query.filter_by(anonymous_name=username).first():
+            db.session.rollback()
+            return jsonify({"error": "Bu anonim kullanıcı adı zaten kullanımda."}), 409
+        
+        anon_profile = AnonymousProfile(user_id=user.id, anonymous_name=username)
+        db.session.add(anon_profile)
+
     db.session.commit()
 
     return jsonify({
@@ -56,9 +75,9 @@ def register():
     }), 201
 
 
-# ─────────────────────────────────────────
+
 # POST /api/auth/login
-# ─────────────────────────────────────────
+
 @auth_bp.route("/login", methods=["POST"])
 def login():
     data = request.get_json()
@@ -96,9 +115,8 @@ def login():
     }), 200
 
 
-# ─────────────────────────────────────────
 # GET /api/auth/test  (canlılık kontrolü)
-# ─────────────────────────────────────────
+
 @auth_bp.route("/test", methods=["GET"])
 def test():
     return jsonify({"message": "Auth route çalışıyor!"}), 200
