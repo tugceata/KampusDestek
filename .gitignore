@@ -3,6 +3,9 @@ venv/
 .venv/
 env/
 
+# Gecici dosyalar
+commit_msg.txt
+
 # Ortam değişkenleri (şifreler burada!)
 .env
 .env.*

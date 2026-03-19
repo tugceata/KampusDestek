@@ -1,0 +1,10 @@
+# Use this workspace to collaborate
+workspace:
+  id: 556aae92-fac8-4750-8fff-adc27daeeeae
+
+localResources:
+  collections:
+    - ..\KampusDestek.postman_collection.json
+cloudResources:
+  collections:
+    ..\postman\collections\KampusDestek API: 95b0708e-3c56-4fba-8ac7-ba3f79f6662f

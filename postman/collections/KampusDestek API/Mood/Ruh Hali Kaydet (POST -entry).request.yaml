@@ -1,0 +1,16 @@
+$kind: http-request
+name: Ruh Hali Kaydet (POST /entry)
+url: "{{base_url}}/api/mood/entry"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{token}}
+body:
+  type: text
+  content: |-
+    {
+      "score": 4,
+      "note": "Bugün oldukça iyiyim."
+    }
+examples: ./.resources/Ruh Hali Kaydet (POST -entry).resources/examples
+order: 1000

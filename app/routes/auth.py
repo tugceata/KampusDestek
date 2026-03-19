@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from app.models import db, AuthUser, User
+from app.models import db, AuthUser, User, UserRole
 from flask_jwt_extended import create_access_token
 import bcrypt
 
@@ -20,9 +20,13 @@ def register():
     if not email or not password:
         return jsonify({"error": "Email ve şifre zorunludur."}), 400
 
-    # 2) @arel.edu.tr kontrolü
-    if not email.endswith("@arel.edu.tr"):
-        return jsonify({"error": "Sadece @arel.edu.tr uzantılı e-posta kabul edilir."}), 400
+    # 2) Uzantı ve Rol kontrolü
+    if email.endswith("@istanbularel.edu.tr"):
+        role_enum = UserRole.ogrenci
+    elif email.endswith("@arel.edu.tr"):
+        role_enum = UserRole.pdr_uzmani
+    else:
+        return jsonify({"error": "Sadece @istanbularel.edu.tr veya @arel.edu.tr uzantılı e-posta kabul edilir."}), 400
 
     # 3) Şifre uzunluğu
     if len(password) < 6:
@@ -41,7 +45,7 @@ def register():
     db.session.flush()  # auth_user.id'yi almak için commit öncesi flush
 
     # 7) User profili oluştur
-    user = User(auth_id=auth_user.id)
+    user = User(auth_id=auth_user.id, role=role_enum)
     db.session.add(user)
     db.session.commit()
 
@@ -79,12 +83,14 @@ def login():
     if not password_matches:
         return jsonify({"error": "E-posta veya şifre hatalı."}), 401
 
-    # 4) JWT token üret (identity: auth_user.id)
-    token = create_access_token(identity=str(auth_user.id))
+    # 4) JWT token üret (identity: auth_user.id) ve role bilgisini göm
+    role_str = auth_user.user.role.value if auth_user.user else "ogrenci"
+    token = create_access_token(identity=str(auth_user.id), additional_claims={"role": role_str})
 
     return jsonify({
         "message": "Giriş başarılı.",
-        "access_token": token,
+        "token": token,
+        "role": role_str,
         "user_id": auth_user.user.id if auth_user.user else None,
         "email": auth_user.email
     }), 200
