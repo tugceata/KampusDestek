@@ -6,7 +6,7 @@ services:
     restart: always
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: w2e3r4t5y6
+      POSTGRES_PASSWORD: dev_password_123
       POSTGRES_DB: kampusdestek
     ports:
       - "5432:5432"
@@ -19,11 +19,9 @@ services:
     ports:
       - "5000:5000"
     environment:
-      # Veritabanı URL'sini localhost yerine docker'daki veritabanı servisine (db) bağlayacak şekilde ayarlıyoruz
-      - DATABASE_URL=postgresql://postgres:w2e3r4t5y6@db:5432/kampusdestek
-      # JWT ve Secret anahtarların (Test için .env'deki ile aynı)
-      - SECRET_KEY=k9mXqL2pRvN8wTdA5cZeYhBuJfGsD3Ki7nPoCb6lEtMr4jQx
-      - JWT_SECRET_KEY=Wy7vH2mFpKsL9tNdX4qRbAeCzUjGiO6rTcBnZlDkPwEuYoSx
+      - DATABASE_URL=postgresql://postgres:dev_password_123@db:5432/kampusdestek
+      - SECRET_KEY=dev_dummy_secret_key_123
+      - JWT_SECRET_KEY=dev_dummy_jwt_secret_key_123
     depends_on:
       - db
 
