@@ -1,7 +1,8 @@
 from flask import Blueprint, request, jsonify
 from app.models import db, AuthUser, User, UserRole, AnonymousProfile
-from flask_jwt_extended import create_access_token
+from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity, get_jwt
 import bcrypt
+import random
 
 auth_bp = Blueprint('auth_bp', __name__)
 
@@ -15,7 +16,6 @@ def register():
 
     email    = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
-    username = (data.get("username") or "").strip()
     department = (data.get("department") or "").strip()
     year = data.get("year")
 
@@ -57,21 +57,21 @@ def register():
     db.session.add(user)
     db.session.flush() # user.id'yi almak için
 
-    # 8) Anonim profil oluştur
-    if username:
-        if AnonymousProfile.query.filter_by(anonymous_name=username).first():
-            db.session.rollback()
-            return jsonify({"error": "Bu anonim kullanıcı adı zaten kullanımda."}), 409
-        
-        anon_profile = AnonymousProfile(user_id=user.id, anonymous_name=username)
-        db.session.add(anon_profile)
+    # 8) Anonim profil oluştur - Otomatik isim ata
+    while True:
+        username = f"User_{random.randint(1000, 9999)}"
+        if not AnonymousProfile.query.filter_by(anonymous_name=username).first():
+            break
+            
+    anon_profile = AnonymousProfile(user_id=user.id, anonymous_name=username)
+    db.session.add(anon_profile)
 
     db.session.commit()
 
     return jsonify({
         "message": "Kayıt başarılı.",
         "user_id": user.id,
-        "email": auth_user.email
+        "anonymous_name": username
     }), 201
 
 
@@ -110,8 +110,7 @@ def login():
         "message": "Giriş başarılı.",
         "token": token,
         "role": role_str,
-        "user_id": auth_user.user.id if auth_user.user else None,
-        "email": auth_user.email
+        "user_id": auth_user.user.id if auth_user.user else None
     }), 200
 
 
@@ -120,3 +119,19 @@ def login():
 @auth_bp.route("/test", methods=["GET"])
 def test():
     return jsonify({"message": "Auth route çalışıyor!"}), 200
+
+# GET /api/auth/me
+
+@auth_bp.route("/me", methods=["GET"])
+@jwt_required()
+def get_me():
+    auth_id = get_jwt_identity()
+    user = User.query.filter_by(auth_id=auth_id).first()
+    if not user:
+        return jsonify({"error": "Kullanıcı bulunamadı."}), 404
+        
+    return jsonify({
+        "anonymous_name": user.anonymous_profile.anonymous_name if user.anonymous_profile else None,
+        "department": user.department,
+        "grade": user.grade
+    }), 200
