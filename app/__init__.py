@@ -23,8 +23,10 @@ def create_app():
     # Blueprint'leri import & register et
     from app.routes.auth import auth_bp
     from app.routes.mood import mood_bp
+    from app.routes.user import user_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(mood_bp, url_prefix="/api/mood")
+    app.register_blueprint(user_bp, url_prefix="/api/users")
 
     return app
