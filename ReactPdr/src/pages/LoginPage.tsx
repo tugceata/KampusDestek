@@ -1,28 +1,66 @@
+import axios from 'axios';
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Heart, Mail, Lock, Eye, EyeOff } from "lucide-react";
+import { Heart, Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
-
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
+  const [isLoading, setIsLoading] = useState(false); // 💡 Yeni: Butona basıldığında yüklenme efekti için
+  
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.endsWith("@istanbularel.edu.tr")) {
-      toast({ title: "Hata", description: "Sadece @istanbularel.edu.tr uzantılı mail adresleri ile giriş yapabilirsiniz.", variant: "destructive" });
+    
+
+    if (!email.endsWith("@istanbularel.edu.tr") && !email.endsWith("@arel.edu.tr")) {
+      toast({ title: "Hata", description: "Sadece @istanbularel.edu.tr veya @arel.edu.tr uzantılı mail adresleri ile giriş yapabilirsiniz.", variant: "destructive" });
       return;
     }
-    // Mock login - navigate to dashboard
-    navigate("/dashboard");
+
+    setIsLoading(true); // İstek başlarken butonu pasife alıp döndürüyoruz
+
+    try {
+      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      
+      const response = await axios.post(`${apiUrl}/api/auth/login`, {
+        email: email,
+        password: password
+      });
+
+      const { token, role } = response.data;
+
+      // 4. Biletleri LocalStorage'a (tarayıcı cüzdanına) saklıyoruz
+      localStorage.setItem("token", token);
+      if (role) localStorage.setItem("userRole", role);
+
+      // 5. Başarı mesajı verip Dashboard'a uçuruyoruz
+      toast({ title: "Giriş Başarılı", description: "Hoş geldin!", variant: "default" });
+      navigate("/dashboard");
+
+    } catch (error: any) {
+      // 6. Backend "Şifre yanlış" veya "Böyle biri yok" derse buraya düşüyoruz
+      console.error("Giriş hatası:", error);
+      
+      // Backend'den gelen özel hata mesajını (örneğin: "Şifre hatalı") yakalayıp ekrana basıyoruz
+      const errorMessage = error.response?.data?.error || error.response?.data?.message || "E-posta veya şifre hatalı!";
+      
+      toast({ 
+        title: "Giriş Başarısız", 
+        description: errorMessage, 
+        variant: "destructive" 
+      });
+    } finally {
+      setIsLoading(false); // İstek bitince (olumlu veya olumsuz) butonu normale döndür
+    }
   };
 
   return (
@@ -34,15 +72,15 @@ export default function LoginPage() {
         transition={{ duration: 0.5 }}
       >
         <div className="text-center mb-8">
-        <Link to="/" className="flex items-center justify-center gap-2 mb-6 mx-auto w-fit group">
-        <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-primary/40">
-        <Heart className="w-5 h-5 text-primary-foreground origin-center transition-colors duration-300 group-hover:text-red-300 group-hover:animate-heartbeat" />
-        </div>
-        <span className="font-display font-bold text-2xl text-foreground transition-colors duration-300 group-hover:text-primary">
-         KampüsDestek
-        </span>
-        </Link>
-       
+          <Link to="/" className="flex items-center justify-center gap-2 mb-6 mx-auto w-fit group">
+            <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-primary/40">
+              <Heart className="w-5 h-5 text-primary-foreground origin-center transition-colors duration-300 group-hover:text-red-300 group-hover:animate-heartbeat" />
+            </div>
+            <span className="font-display font-bold text-2xl text-foreground transition-colors duration-300 group-hover:text-primary">
+              KampüsDestek
+            </span>
+          </Link>
+        
           <h1 className="font-display text-2xl font-bold text-foreground">Giriş Yap</h1>
           <p className="text-muted-foreground text-sm mt-2">Arel Mail adresinle giriş yap</p>
         </div>
@@ -60,6 +98,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
+                disabled={isLoading}
               />
             </div>
           </div>
@@ -76,11 +115,13 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                disabled={isLoading}
               />
               <button
                 type="button"
                 onClick={() => setShowPass(!showPass)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                disabled={isLoading}
               >
                 {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -93,8 +134,15 @@ export default function LoginPage() {
             </Link>
           </div>
 
-          <Button variant="hero" className="w-full py-6" type="submit">
-            Giriş Yap
+          <Button variant="hero" className="w-full py-6" type="submit" disabled={isLoading}>
+            {isLoading ? (
+              <>
+                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                Giriş Yapılıyor...
+              </>
+            ) : (
+              "Giriş Yap"
+            )}
           </Button>
         </form>
 

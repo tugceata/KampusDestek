@@ -18,7 +18,6 @@ import {
   Home,
   MessageSquare,
   BookOpen,
-  Sparkles,
   User,
   Heart,
   AlertTriangle,
@@ -32,7 +31,6 @@ const navItems = [
   { title: "Ana Sayfa", url: "/dashboard", icon: Home },
   { title: "Anonim Destek", url: "/dashboard/forum", icon: MessageSquare },
   { title: "Blog", url: "/dashboard/blog", icon: BookOpen },
-  { title: "Motivasyon", url: "/dashboard/motivasyon", icon: Sparkles },
 ];
 
 function DashboardSidebar() {
