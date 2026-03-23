@@ -9,12 +9,12 @@ user_bp = Blueprint('user_bp', __name__)
 @jwt_required()
 def get_user_profile(target_id):
     # İsteği atan kişinin (viewer) JWT token bilgilerini alıyoruz
-    viewer_auth_id = get_jwt_identity()
+    viewer_user_id = int(get_jwt_identity())
     viewer_jwt = get_jwt()
     viewer_role = viewer_jwt.get("role", "ogrenci")
     
     # İsteği atan kullanıcı nesnesini bul
-    viewer_user = User.query.filter_by(auth_id=viewer_auth_id).first()
+    viewer_user = User.query.get(viewer_user_id)
     
     # Bakılmak istenen profili bul
     target_user = User.query.get(target_id)
