@@ -139,18 +139,29 @@ def mood_alert():
         .all()
     )
 
-    # 7 kayit var mi ve hepsi <= 2 mi?
+    # 1. Senaryo: Son 7 gün hiç kayıt girilmemişse
+    if len(entries) == 0:
+        return jsonify({
+            "warning": True,
+            "type": "missing_entry",
+            "message": "Son 7 gundur hic ruh hali girmedin. Nasil hissettigini bizimle paylasmak ister misin?",
+            "pdr_phone": None,
+            "emergency_url": None
+        }), 200
+
+    # 2. Senaryo: 7 kayit var mi ve hepsi <= 2 mi? (Kriz durumu)
     should_alert = len(entries) >= 7 and all(e.mood_value <= 2 for e in entries)
 
     if should_alert:
         return jsonify({
             "warning": True,
+            "type": "pdr_alert",
             "message": "Son 7 gundur ruh halin dusuk gorunuyor. PDR biriminden destek almayi dusunebilirsin.",
             "pdr_phone": "0212 867 25 00",
             "emergency_url": "/dashboard/acil-destek"
         }), 200
 
-    return jsonify({"warning": False}), 200
+    return jsonify({"warning": False, "type": "normal"}), 200
 
 
 # ─────────────────────────────────────────
