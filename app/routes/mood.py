@@ -11,8 +11,8 @@ mood_bp = Blueprint("mood_bp", __name__)
 # auth.py'da identity = users.id koyuyoruz
 # ─────────────────────────────────────────
 def _get_user():
-    auth_id = int(get_jwt_identity())
-    user = User.query.filter_by(auth_id=auth_id).first()
+    user_id = int(get_jwt_identity())
+    user = User.query.get(user_id)
     return user
 
 
