@@ -29,7 +29,7 @@
   --color-muted-foreground: hsl(240 10% 50%);
 
   /* --- ÖZEL DURUM RENKLERİ --- */
-  --color-emergency: hsl(14 68% 60%);
+  --color-emergency: hsl(0 68% 60%);
   --color-success: hsl(162 100% 36%);
   --color-warning: hsl(45 100% 60%);
 

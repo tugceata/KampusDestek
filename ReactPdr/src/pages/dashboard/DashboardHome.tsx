@@ -1,9 +1,11 @@
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import { BookOpen, MessageSquare, TrendingUp, Droplets, Moon, Users, GraduationCap, TreePine } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { BookOpen, MessageSquare, TrendingUp, Droplets, Moon, Users, GraduationCap, TreePine, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import axios from "axios";
+import { useToast } from "@/hooks/use-toast";
 
 const moodEmojis = [
   { emoji: "😢", label: "Çok Kötü", value: 1 },
@@ -14,10 +16,10 @@ const moodEmojis = [
 ];
 
 const habits = [
-  { icon: TrendingUp, label: "Egzersiz", done: true },
-  { icon: Droplets, label: "Su", done: true },
+  { icon: TrendingUp, label: "Egzersiz", done: false },
+  { icon: Droplets, label: "Su", done: false },
   { icon: Moon, label: "Uyku", done: false },
-  { icon: Users, label: "Sosyal", done: true },
+  { icon: Users, label: "Sosyal", done: false },
   { icon: GraduationCap, label: "Ders", done: false },
   { icon: TreePine, label: "Dışarı", done: false },
 ];
@@ -32,75 +34,174 @@ const quickActions = [
   { label: "Soru Sor", icon: MessageSquare, url: "/dashboard/forum", variant: "outline" as const },
 ];
 
-// Tarihi YYYY-MM-DD formatında almak için yardımcı fonksiyon
+const extractDate = (dateVal: any) => {
+  if (!dateVal) return "";
+  return String(dateVal).split("T")[0].split(" ")[0];
+};
+
 const getTodayStr = () => {
   const d = new Date();
-  // Saat farklarından dolayı tarihin kaymamasını garantiye alıyoruz
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().split("T")[0]; 
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 };
+
+const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 export default function DashboardHome() {
   const [selectedMood, setSelectedMood] = useState<number | null>(null);
   const [moodNote, setMoodNote] = useState("");
-  const [habitState, setHabitState] = useState(habits.map((h) => h.done));
   
-  // Veritabanı (LocalStorage) simülasyonu için State
-  const [moodHistory, setMoodHistory] = useState<any[]>([]);
-  const [isVotedToday, setIsVotedToday] = useState(false);
+  // 1. ALIŞKANLIKLAR: LocalStorage ve Gece 12 Sıfırlaması
+  const [habitState, setHabitState] = useState<boolean[]>(() => {
+    const savedHabits = localStorage.getItem("kampus_habits_data");
+    const today = getTodayStr();
 
-  // 1. SAYFA YÜKLENDİĞİNDE VERİLERİ ÇEK
-  useEffect(() => {
-    const savedHistory = localStorage.getItem("kampus_mood_history");
-    if (savedHistory) {
-      const parsedHistory = JSON.parse(savedHistory);
-      setMoodHistory(parsedHistory);
-
-      // Bugünün kaydı var mı diye kontrol et
-      const todayStr = getTodayStr();
-      const todayRecord = parsedHistory.find((m: any) => m.date === todayStr);
-      
-      if (todayRecord) {
-        setSelectedMood(todayRecord.mood);
-        setMoodNote(todayRecord.note || "");
-        setIsVotedToday(true);
+    if (savedHabits) {
+      const parsed = JSON.parse(savedHabits);
+      // Eğer tarih bugünse kaldığı yerden devam et
+      if (parsed.date === today) {
+        return parsed.states;
       }
     }
-  }, []);
+    // Gece 12'yi geçmişse veya hiç veri yoksa sıfırla
+    return habits.map(() => false);
+  });
+  
+  const [weeklyData, setWeeklyData] = useState<any[]>([]);
+  const [isVotedToday, setIsVotedToday] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isFetching, setIsFetching] = useState(true); 
 
-  // 2. KAYDET VEYA GÜNCELLE BUTONU FONKSİYONU
-  const handleSaveMood = () => {
+  // 2. PDR UYARISI İÇİN YENİ STATE (Ekranda devasa banner göstermek için)
+  const [moodAlertData, setMoodAlertData] = useState<any>(null);
+  
+  const { toast } = useToast();
+
+  // ALIŞKANLIKLARI OTOMATİK KAYDET (Her değişimde)
+  useEffect(() => {
+    const today = getTodayStr();
+    localStorage.setItem(
+      "kampus_habits_data",
+      JSON.stringify({ date: today, states: habitState })
+    );
+  }, [habitState]);
+
+  useEffect(() => {
+    const fetchMoodData = async () => {
+      try {
+        const token = localStorage.getItem("token");
+        if (!token) {
+          setIsFetching(false);
+          return;
+        }
+
+        const config = { headers: { Authorization: `Bearer ${token}` } };
+
+        const [weeklyRes, alertRes] = await Promise.all([
+          axios.get(`${apiUrl}/api/mood/weekly`, config),
+          axios.get(`${apiUrl}/api/mood/alert`, config)
+        ]);
+
+        const entries = weeklyRes.data.entries;
+        setWeeklyData(entries);
+
+        const todayStr = getTodayStr();
+        const todayRecord = [...entries].reverse().find((m: any) => extractDate(m.entry_date) === todayStr);
+        
+        if (todayRecord) {
+          setSelectedMood(todayRecord.mood_value);
+          setMoodNote(todayRecord.note || "");
+          setIsVotedToday(true);
+        }
+
+        if (alertRes.data.warning) {
+          setMoodAlertData(alertRes.data);
+        } else {
+          setMoodAlertData(null); // Uyarı yoksa banner'ı kapat
+        }
+
+      } catch (error) {
+        console.error("Veriler çekilirken hata:", error);
+      } finally {
+        setIsFetching(false);
+      }
+    };
+
+    fetchMoodData();
+  }, [toast]); 
+
+  const handleSaveMood = async () => {
     if (!selectedMood) return;
+    setIsLoading(true);
 
-    const todayStr = getTodayStr();
-    const newRecord = { date: todayStr, mood: selectedMood, note: moodNote };
+    try {
+      const token = localStorage.getItem("token");
+      
+      const response = await axios.post(
+        `${apiUrl}/api/mood`,
+        { mood_value: selectedMood, note: moodNote },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
 
-    // Eski günleri tut, bugünün kaydı varsa ez (üzerine yaz)
-    const updatedHistory = [
-      ...moodHistory.filter((m) => m.date !== todayStr),
-      newRecord,
-    ];
+      toast({ 
+        description: response.data.message, 
+        variant: "default" 
+      });
 
-    setMoodHistory(updatedHistory);
-    localStorage.setItem("kampus_mood_history", JSON.stringify(updatedHistory));
-    setIsVotedToday(true);
+      setIsVotedToday(true);
+      
+      const newEntry = response.data.entry;
+      
+      setWeeklyData(prevData => {
+        const existingIndex = prevData.findIndex(p => extractDate(p.entry_date) === extractDate(newEntry.entry_date));
+        if (existingIndex >= 0) {
+          const updatedData = [...prevData];
+          updatedData[existingIndex] = newEntry; 
+          return updatedData;
+        } else {
+          return [...prevData, newEntry];
+        }
+      });
+
+    } catch (error: any) {
+      toast({ 
+        title: "Hata", 
+        description: error.response?.data?.error || "Kaydedilemedi", 
+        variant: "destructive" 
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  // 3. GRAFİK İÇİN SON 7 GÜNÜ HESAPLAMA SİHRİ
-  const generateChartData = () => {
+const generateChartData = () => {
     const data = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().split("T")[0];
-      const dayName = d.toLocaleDateString("tr-TR", { weekday: "short" }); // Pzt, Sal vb.
+    const curr = new Date(); 
+    
+    let dayOfWeek = curr.getDay(); 
+    let diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1; 
+    
+    const monday = new Date(curr);
+    monday.setDate(curr.getDate() - diffToMonday);
+
+    const daysTr = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
       
-      // O güne ait kayıt var mı bak
-      const record = moodHistory.find((m) => m.date === dateStr);
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      const dateStr = `${year}-${month}-${day}`;
+      
+      const record = [...weeklyData].reverse().find((m) => extractDate(m.entry_date) === dateStr);
       
       data.push({
-        day: dayName,
-        mood: record ? record.mood : null, // Veri yoksa null döner, çizgi atlar
+        day: daysTr[i], 
+        mood: record ? record.mood_value : null, 
       });
     }
     return data;
@@ -116,15 +217,42 @@ export default function DashboardHome() {
     day: "numeric",
   });
 
+  if (isFetching) {
+    return <div className="flex h-[50vh] items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
+  }
+
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      {/* Karşılama */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         <h1 className="font-display text-2xl font-bold text-foreground">Merhaba! 👋</h1>
         <p className="text-muted-foreground text-sm">{today}</p>
       </motion.div>
 
-      {/* Günlük Söz */}
+      <AnimatePresence>
+        {moodAlertData && (
+          <motion.div
+            className="border-emergency/50 bg-emergency/15 border-l-4 border-destructive rounded-r-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm group hover:border-warning/50 hover:shadow-lg hover:shadow-warning/20 hover:-translate-y-1"
+            initial={{ opacity: 0, height: 0, y: -20 }}
+            animate={{ opacity: 1, height: "auto", y: 0 }}
+            exit={{ opacity: 0, height: 0, y: -20 }}
+          >
+            <div className="flex items-start gap-4">
+              <AlertCircle className="w-8 h-8 text-warning text-destructivem flex-shrink-0 mt-1" />
+              <div>
+                <h3 className="font-bold text-destructive text-lg">Önemli Bir Mesajın Var</h3>
+                <p className="text-foreground text-sm mt-1">{moodAlertData.message}</p>
+                <div className="text-sm font-semibold mt-2 text-foreground/80">
+                  PDR Destek Hattı: <span className="text-destructive tracking-wide">{moodAlertData.pdr_phone}</span>
+                </div>
+              </div>
+            </div>
+            <Button variant="destructive" className="w-full bg-warning sm:w-auto flex-shrink-0 font-bold shadow-lg group hover:border-emergency/50 hover:shadow-lg hover:shadow-emergency/20 hover:-translate-y-1" asChild>
+              <Link to={moodAlertData.emergency_url}>Hemen Destek Al</Link>
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <motion.div
         className="bg-primary/5 border border-primary/10 rounded-2xl p-5"
         initial={{ opacity: 0, y: 10 }}
@@ -137,9 +265,8 @@ export default function DashboardHome() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
-        {/* MOOD TRACKER BÖLÜMÜ */}
         <motion.div
-          className="glass-card rounded-2xl p-6"
+          className="glass-card rounded-2xl p-6 group hover:border-primary/50 hover:shadow-lg hover:shadow-primary/20 hover:-translate-y-1"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
@@ -155,9 +282,10 @@ export default function DashboardHome() {
                 className={`text-3xl p-2 rounded-xl transition-all ${
                   selectedMood === m.value
                     ? "bg-primary/15 scale-110 ring-2 ring-primary/30"
-                    : "hover:bg-muted hover:scale-105 opacity-50 hover:opacity-100" // Seçili olmayanları biraz soluk yaptık ki seçilen patlasın
+                    : "hover:bg-muted hover:scale-105 opacity-50 hover:opacity-100"
                 }`}
                 title={m.label}
+                disabled={isLoading}
               >
                 {m.emoji}
               </button>
@@ -168,60 +296,66 @@ export default function DashboardHome() {
             className="w-full rounded-xl border border-input bg-background p-3 text-sm resize-none h-20 focus:outline-none focus:ring-2 focus:ring-ring transition-all"
             value={moodNote}
             onChange={(e) => setMoodNote(e.target.value)}
+            disabled={isLoading}
           />
           <Button
-            variant="default" // "hero" variantın yoksa hata verebilir, default'a çektim. Varsa geri hero yaparsın.
-            className={`w-full mt-3 font-bold transition-all ${isVotedToday ? "bg-secondary text-secondary-foreground hover:bg-secondary/90" : ""}`}
-            disabled={!selectedMood}
+            variant="hero" 
+            className={`w-full mt-4 font-bold transition-all ${isVotedToday ? "bg-secondary text-secondary-foreground hover:bg-secondary/90 group hover:border-secondary/50 hover:shadow-lg hover:shadow-secondary/20 hover:-translate-y-1" : ""}`}
+            disabled={!selectedMood || isLoading}
             onClick={handleSaveMood}
           >
-            {isVotedToday ? "Güncelle" : "Kaydet"}
+            {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : (isVotedToday ? "Güncelle" : "Kaydet")}
           </Button>
         </motion.div>
 
-        {/* HAFTALIK MOOD GRAFİĞİ BÖLÜMÜ */}
         <motion.div
-          className="glass-card rounded-2xl p-6 flex flex-col"
+          className="glass-card rounded-2xl p-6 flex flex-col group hover:border-primary/50 hover:shadow-lg hover:shadow-primary/20 hover:-translate-y-1"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
         >
           <h2 className="font-display font-bold text-lg text-foreground mb-4">Haftalık Mood</h2>
           <div className="flex-1 min-h-[200px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={weeklyChartData}>
-                <XAxis dataKey="day" axisLine={false} tickLine={false} className="text-xs" />
-                <YAxis 
-                  domain={[1, 5]} 
-                  ticks={[1, 2, 3, 4, 5]} 
+            <ResponsiveContainer width="100%" height={250}>
+              <BarChart data={weeklyChartData} margin={{ top: 20, right: 10, left: 0, bottom: 0 }}>
+                <XAxis 
+                  dataKey="day" 
                   axisLine={false} 
                   tickLine={false} 
-                  className="text-xs" 
+                  tickMargin={10}
+                  tick={{ fontSize: 13, fill: "hsl(var(--muted-foreground))" }} 
+                />
+                <YAxis 
+                  domain={[0, 5]} 
+                  ticks={[1, 2, 3, 4, 5]} 
+                  interval={0} 
+                  axisLine={false} 
+                  tickLine={false} 
+                  width={40} 
+                  tickMargin={5}
+                  tick={{ fontSize: 24, dy: 7 }} 
                   tickFormatter={(v) => moodEmojis[v - 1]?.emoji || ""} 
                 />
                 <Tooltip 
+                  cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }}
                   formatter={(v: any) => [moodEmojis[v - 1]?.label, "Mood"]} 
-                  labelStyle={{ color: 'black' }} // Koyu temada tooltip bozulmasın diye minik ayar
+                  labelStyle={{ color: 'black' }} 
                 />
-                <Line 
-                  type="monotone" 
+                <Bar 
                   dataKey="mood" 
-                  stroke="hsl(var(--primary))" // Rengi senin ana temana bağladım!
-                  strokeWidth={4} 
-                  connectNulls={true} // Eğer 1 gün girmeyi unutursa, grafikteki çizgi kopmasın diye
-                  dot={{ fill: "hsl(var(--primary))", r: 6, strokeWidth: 2, stroke: "var(--background)" }} 
-                  activeDot={{ r: 8 }}
+                  fill="hsl(253 75% 65%)" 
+                  radius={[6, 6, 6, 6]} 
+                  barSize={30}
                 />
-              </LineChart>
+              </BarChart>
             </ResponsiveContainer>
           </div>
           <p className="text-xs text-muted-foreground mt-4 text-center">💡 Geçmiş 7 günün verileri gösterilmektedir.</p>
         </motion.div>
       </div>
 
-      {/* Daily Habits */}
       <motion.div
-        className="glass-card rounded-2xl p-6"
+        className="glass-card rounded-2xl p-6 group hover:border-primary/50 hover:shadow-lg hover:shadow-primary/20 hover:-translate-y-1"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.4 }}
@@ -236,7 +370,8 @@ export default function DashboardHome() {
             style={{ width: `${(completedHabits / habits.length) * 100}%` }}
           />
         </div>
-        <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
           {habits.map((h, i) => (
             <button
               key={h.label}
@@ -245,10 +380,11 @@ export default function DashboardHome() {
                 next[i] = !next[i];
                 setHabitState(next);
               }}
-              className={`flex flex-col items-center gap-2 p-3 rounded-xl transition-all duration-300 ${
+              // w-full vererek kutunun içine tam oturmasını sağladık
+              className={`w-full flex flex-col items-center justify-center gap-2 p-3 rounded-xl transition-all duration-300 ${
                 habitState[i]
-                  ? "bg-primary/10 text-primary ring-2 ring-primary/30 scale-105"
-                  : "bg-muted/50 text-muted-foreground hover:bg-muted"
+                  ? "bg-primary/20 text-primary ring-2 ring-primary/30 scale-105 shadow-sm group hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-1"
+                  : "bg-muted/50 text-muted-foreground hover:bg-muted group hover:ring-2 hover:ring-primary/30 hover:shadow-lg hover:text-primary/100 hover:shadow-primary/30 hover:-translate-y-1"
               }`}
             >
               <h.icon className="w-5 h-5" />
@@ -256,12 +392,12 @@ export default function DashboardHome() {
             </button>
           ))}
         </div>
+
       </motion.div>
 
-      {/* Quick Actions */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {quickActions.map((a) => (
-          <Button key={a.label} variant={a.variant} className="rounded-xl py-6 flex-col gap-2 h-auto hover:bg-primary/5 hover:border-primary/50 transition-all" asChild>
+          <Button key={a.label} variant={a.variant} className="rounded-xl py-6 flex-col gap-2 h-auto hover:bg-primary/5 hover:border-primary/50 transition-all group hover:border-primary/50 hover:shadow-lg hover:text-primary/100 hover:shadow-primary/20 hover:-translate-y-1" asChild>
             <Link to={a.url}>
               <a.icon className="w-5 h-5" />
               <span className="text-xs font-semibold">{a.label}</span>

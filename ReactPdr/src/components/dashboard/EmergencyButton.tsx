@@ -14,7 +14,7 @@ export function EmergencyButton() {
         className="flex items-center justify-center w-14 h-14 rounded-full bg-emergency text-emergency-foreground shadow-lg animate-emergency-pulse hover:scale-110 transition-transform text-2xl"
         title="Acil Destek"
       >
-        🆘
+    
       </Link>
     </motion.div>
   );
