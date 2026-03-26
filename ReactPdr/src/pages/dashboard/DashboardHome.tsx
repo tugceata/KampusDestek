@@ -132,13 +132,14 @@ export default function DashboardHome() {
     fetchMoodData();
   }, [toast]); 
 
-  const handleSaveMood = async () => {
+const handleSaveMood = async () => {
     if (!selectedMood) return;
     setIsLoading(true);
 
     try {
       const token = localStorage.getItem("token");
       
+      // 1. Veriyi veritabanına yazıyoruz
       const response = await axios.post(
         `${apiUrl}/api/mood`,
         { mood_value: selectedMood, note: moodNote },
@@ -152,8 +153,8 @@ export default function DashboardHome() {
 
       setIsVotedToday(true);
       
+      // 2. Grafiği sayfayı yenilemeden güncelliyoruz
       const newEntry = response.data.entry;
-      
       setWeeklyData(prevData => {
         const existingIndex = prevData.findIndex(p => extractDate(p.entry_date) === extractDate(newEntry.entry_date));
         if (existingIndex >= 0) {
@@ -165,12 +166,23 @@ export default function DashboardHome() {
         }
       });
 
+      // 3. İŞTE SİHİRLİ DOKUNUŞ: F5 atmadan Alarm durumunu anında arka planda tekrar soruyoruz!
+      const alertRes = await axios.get(`${apiUrl}/api/mood/alert`, { headers: { Authorization: `Bearer ${token}` } });
+      if (alertRes.data.warning) {
+        setMoodAlertData(alertRes.data); // Eğer alarm tetiklendiyse anında banner'ı aç
+      } else {
+        setMoodAlertData(null); // Eğer adam fikrini değiştirip "İyi" yaparsa banner'ı anında kapat
+      }
+
     } catch (error: any) {
       toast({ 
         title: "Hata", 
         description: error.response?.data?.error || "Kaydedilemedi", 
         variant: "destructive" 
       });
+      if (error.response?.status === 401) {
+        localStorage.removeItem("token");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -299,8 +311,8 @@ const generateChartData = () => {
             disabled={isLoading}
           />
           <Button
-            variant="hero" 
-            className={`w-full mt-4 font-bold transition-all ${isVotedToday ? "bg-secondary text-secondary-foreground hover:bg-secondary/90 group hover:border-secondary/50 hover:shadow-lg hover:shadow-secondary/20 hover:-translate-y-1" : ""}`}
+            variant="hero-outline" 
+            className={`w-full mt-4 font-bold transition-all ${isVotedToday ? "border-muted bg-secondary text-secondary-foreground hover:bg-secondary/90 group hover:border-secondary/50 hover:shadow-lg hover:shadow-secondary/20 hover:-translate-y-1" : ""}`}
             disabled={!selectedMood || isLoading}
             onClick={handleSaveMood}
           >
@@ -397,7 +409,7 @@ const generateChartData = () => {
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {quickActions.map((a) => (
-          <Button key={a.label} variant={a.variant} className="rounded-xl py-6 flex-col gap-2 h-auto hover:bg-primary/5 hover:border-primary/50 transition-all group hover:border-primary/50 hover:shadow-lg hover:text-primary/100 hover:shadow-primary/20 hover:-translate-y-1" asChild>
+          <Button key={a.label} variant={a.variant} className="rounded-xl py-6 flex-col gap-2 h-auto bg-muted/50 text-muted-foreground hover:bg-primary/20 hover:border-primary/50 hover:text-primary-foreground transition-all group hover:border-primary/50 hover:shadow-lg hover:text-primary/100 hover:shadow-primary/20 hover:-translate-y-1" asChild>
             <Link to={a.url}>
               <a.icon className="w-5 h-5" />
               <span className="text-xs font-semibold">{a.label}</span>
