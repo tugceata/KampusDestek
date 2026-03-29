@@ -7,7 +7,7 @@ mood_bp = Blueprint("mood_bp", __name__)
 
 
 # ─────────────────────────────────────────
-# Yardimci: JWT token'dan User nesnesini dondur
+# Yardımcı: JWT token'dan User nesnesini döndür
 # auth.py'da identity = users.id koyuyoruz
 # ─────────────────────────────────────────
 def _get_user():
@@ -18,7 +18,7 @@ def _get_user():
 
 # ─────────────────────────────────────────
 # POST /api/mood
-# Gunluk mood kaydet. Ayni gun varsa guncelle.
+# Günlük mood kaydet. Aynı gün varsa güncelle.
 # Body: { "mood_value": 1-5, "note": "..." }
 # ─────────────────────────────────────────
 @mood_bp.route("", methods=["POST"])
@@ -26,25 +26,25 @@ def _get_user():
 def create_mood():
     user = _get_user()
     if not user:
-        return jsonify({"error": "Kullanici bulunamadi."}), 404
+        return jsonify({"error": "Kullanıcı bulunamadı."}), 404
 
     data = request.get_json(silent=True) or {}
     mood_value = data.get("mood_value")
     note = data.get("note", "")
 
-    # Validasyon
+    # Doğrulama
     if mood_value is None:
         return jsonify({"error": "mood_value zorunludur."}), 400
 
     if not isinstance(mood_value, int) or not (1 <= mood_value <= 5):
-        return jsonify({"error": "mood_value 1 ile 5 arasinda olmalidir."}), 400
+        return jsonify({"error": "mood_value 1 ile 5 arasında olmalıdır."}), 400
 
     if note and len(note) > 500:
         return jsonify({"error": "Not en fazla 500 karakter olabilir."}), 400
 
     today = date.today()
 
-    # Bugun zaten kayit var mi? Varsa guncelle
+    # Bugün zaten kayıt var mı? Varsa güncelle
     existing = MoodEntry.query.filter_by(user_id=user.id, entry_date=today).first()
 
     if existing:
@@ -52,7 +52,7 @@ def create_mood():
         existing.note = note
         db.session.commit()
         return jsonify({
-            "message": "Mood guncellendi.",
+            "message": "Mood güncellendi.",
             "entry": {
                 "id": existing.id,
                 "mood_value": existing.mood_value,
@@ -82,14 +82,14 @@ def create_mood():
 
 # ─────────────────────────────────────────
 # GET /api/mood/weekly
-# Son 7 gunun mood verilerini dondurur (grafik icin)
+# Son 7 günün mood verilerini döndürür (grafik için)
 # ─────────────────────────────────────────
 @mood_bp.route("/weekly", methods=["GET"])
 @jwt_required()
 def weekly_mood():
     user = _get_user()
     if not user:
-        return jsonify({"error": "Kullanici bulunamadi."}), 404
+        return jsonify({"error": "Kullanıcı bulunamadı."}), 404
 
     seven_days_ago = date.today() - timedelta(days=6)
 
@@ -117,15 +117,15 @@ def weekly_mood():
 
 # ─────────────────────────────────────────
 # GET /api/mood/alert
-# 7+ gun ardisik olumsuz mood var mi kontrol eder
-# warning: true ise PDR bilgisi ve acil destek linki doner
+# 7+ gün ardışık olumsuz mood var mı kontrol eder
+# warning: true ise PDR bilgisi ve acil destek linki döner
 # ─────────────────────────────────────────
 @mood_bp.route("/alert", methods=["GET"])
 @jwt_required()
 def mood_alert():
     user = _get_user()
     if not user:
-        return jsonify({"error": "Kullanici bulunamadi."}), 404
+        return jsonify({"error": "Kullanıcı bulunamadı."}), 404
 
     seven_days_ago = date.today() - timedelta(days=6)
 
@@ -144,19 +144,19 @@ def mood_alert():
         return jsonify({
             "warning": True,
             "type": "missing_entry",
-            "message": "Son 7 gundur hic ruh hali girmedin. Nasil hissettigini bizimle paylasmak ister misin?",
+            "message": "Son 7 gündür hiç ruh hali girmedin. Nasıl hissettiğini bizimle paylaşmak ister misin?",
             "pdr_phone": None,
             "emergency_url": None
         }), 200
 
-    # 2. Senaryo: 7 kayit var mi ve hepsi <= 2 mi? (Kriz durumu)
+    # 2. Senaryo: 7 kayıt var mı ve hepsi <= 2 mi? (Kriz durumu)
     should_alert = len(entries) >= 7 and all(e.mood_value <= 2 for e in entries)
 
     if should_alert:
         return jsonify({
             "warning": True,
             "type": "pdr_alert",
-            "message": "Son 7 gundur ruh halin dusuk gorunuyor. PDR biriminden destek almayi dusunebilirsin.",
+            "message": "Son 7 gündür ruh halin düşük görünüyor. PDR biriminden destek almayı düşünebilirsin.",
             "pdr_phone": "0212 867 25 00",
             "emergency_url": "/dashboard/acil-destek"
         }), 200
@@ -166,8 +166,8 @@ def mood_alert():
 
 # ─────────────────────────────────────────
 # GET /api/mood/test
-# API canlilik kontrolu
+# API canlılık kontrolü
 # ─────────────────────────────────────────
 @mood_bp.route("/test", methods=["GET"])
 def test():
-    return jsonify({"message": "Mood route calisiyor!"}), 200
+    return jsonify({"message": "Mood route çalışıyor!"}), 200
