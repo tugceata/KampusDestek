@@ -1,25 +1,72 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Phone } from "lucide-react";
+import { Phone, RefreshCw, Mail } from "lucide-react";
 
 const steps5421 = [
-  { count: 5, sense: "gör", desc: "Etrafında gördüğün 5 şey" },
+  { count: 5, sense: "gör", desc: "Etrafında gördüğün 5 şey "  },
   { count: 4, sense: "dokun", desc: "Dokunabildiğin 4 şey" },
   { count: 3, sense: "duy", desc: "Duyduğun 3 ses" },
   { count: 2, sense: "kokla", desc: "Koklayabildiğin 2 şey" },
   { count: 1, sense: "tat", desc: "Tattığın 1 şey" },
 ];
 
+// Her faz için süre (ms) ve sıradaki faz
+const PHASES = {
+  inhale: { duration: 4000, next: "hold",   label: "Nefes Al" },
+  hold:   { duration: 4000, next: "exhale", label: "Tut" },
+  exhale: { duration: 4000, next: "inhale", label: "Nefes Ver" },
+} as const;
+
+type BreathPhase = "idle" | "inhale" | "hold" | "exhale";
+
 export default function EmergencyPage() {
   const [groundingStep, setGroundingStep] = useState(0);
-  const [breathPhase, setBreathPhase] = useState<"idle" | "active">("idle");
+  const [breathPhase, setBreathPhase] = useState<BreathPhase>("idle");
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Faz değişince bir sonraki fazı zamanlayıcıyla kur
+  useEffect(() => {
+    if (breathPhase === "idle") return;
+
+    const { duration, next } = PHASES[breathPhase];
+    timerRef.current = setTimeout(() => {
+      setBreathPhase(next as BreathPhase);
+    }, duration);
+
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, [breathPhase]);
+
+  const handleBreathToggle = () => {
+    if (breathPhase === "idle") {
+      setBreathPhase("inhale");
+    } else {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      setBreathPhase("idle");
+    }
+  };
+
+  // Balonu faza göre büyüt/küçült
+  const balloonScale =
+    breathPhase === "idle"    ? 1 :
+    breathPhase === "inhale"  ? 1.35 :
+    breathPhase === "hold"    ? 1.35 :
+    /* exhale */                1;
+
+  const phaseLabel =
+    breathPhase === "idle" ? "Başla" : PHASES[breathPhase].label;
 
   return (
     <div className="max-w-3xl mx-auto space-y-8">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-        <h1 className="font-display text-2xl font-bold text-foreground mb-2">Acil Destek</h1>
-        <p className="text-muted-foreground">Sakin ol, buradayız. Aşağıdaki araçları kullanabilirsin.</p>
+        <h1 className="font-display text-2xl font-bold text-foreground mb-2">
+          Destek Sayfası
+        </h1>
+        <p className="text-muted-foreground">
+          Sakin ol, yalnız değilsin. Senin için hazırladığımız araçları kullanabilirsin.
+        </p>
       </motion.div>
 
       {/* Breathing Exercise */}
@@ -29,44 +76,54 @@ export default function EmergencyPage() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
       >
-        <h2 className="font-display font-bold text-lg text-foreground mb-6">Nefes Egzersizi</h2>
+        <h2 className="font-display font-bold text-lg text-foreground mb-6">
+          Nefes Egzersizi
+        </h2>
         <div className="flex justify-center mb-6">
           <motion.div
             className="w-32 h-32 rounded-full bg-secondary/30 border-4 border-secondary flex items-center justify-center"
-            animate={
-              breathPhase === "active"
-                ? { scale: [1, 1.5, 1.5, 1], transition: { duration: 12, repeat: Infinity, ease: "easeInOut" } }
-                : {}
-            }
+            animate={{ scale: balloonScale }}
+            transition={{ duration: 4, ease: "easeInOut" }}
           >
             <span className="text-foreground font-display font-bold text-sm">
-              {breathPhase === "idle" ? "Başla" : "Nefes Al"}
+              {phaseLabel}
             </span>
           </motion.div>
         </div>
-        <p className="text-sm text-muted-foreground mb-4">4 sn nefes al → 4 sn tut → 4 sn nefes ver</p>
-        <Button
-          variant="secondary"
-          onClick={() => setBreathPhase(breathPhase === "idle" ? "active" : "idle")}
-        >
+        <p className="text-sm text-muted-foreground mb-4">
+          4 sn nefes al → 4 sn tut → 4 sn nefes ver
+        </p>
+        <Button variant="secondary" className="bg-secondary/10 hover:bg-secondary/20 font-bold full-rounded transition-all ring-3 ring-secondary/50 hover:ring-secondary/100 hover:shadow-lg hover:shadow-secondary/20 hover:-translate-y-0.5 group" onClick={handleBreathToggle}>
           {breathPhase === "idle" ? "Başlat" : "Durdur"}
         </Button>
       </motion.div>
 
       {/* Grounding 5-4-3-2-1 */}
       <motion.div
-        className="glass-card rounded-2xl p-6"
+        className="glass-card rounded-2xl p-6 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/20"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.2 }}
       >
-        <h2 className="font-display font-bold text-lg text-foreground mb-4">Topraklama Tekniği (5-4-3-2-1)</h2>
+    <div className="flex items-center justify-between mb-4">
+    <h2 className="font-display font-bold text-lg text-foreground">
+    Topraklama Tekniği (5-4-3-2-1)
+    </h2>
+    {groundingStep > 0 && (
+      <button
+        onClick={() => setGroundingStep(0)}
+        className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+      >
+        <RefreshCw className="relative flex items-center justify-center w-5 h-5 transition-transform duration-300 hover:text-primary hover:-translate-y-1 transition-all duration-500 hover:rotate-360 group-hover:scale-115" />
+      </button>
+    )}
+    </div>
         <div className="space-y-3">
           {steps5421.map((s, i) => (
             <button
               key={s.count}
               onClick={() => setGroundingStep(Math.max(groundingStep, i + 1))}
-              className={`w-full text-left p-4 rounded-xl transition-all ${
+              className={`w-full text-left p-4 rounded-xl transition-all hover:border-primary hover:shadow-lg hover:shadow-primary/20 hover:-translate-y-1 ${
                 i < groundingStep
                   ? "bg-secondary/15 text-secondary"
                   : i === groundingStep
@@ -82,14 +139,14 @@ export default function EmergencyPage() {
         </div>
         {groundingStep >= 5 && (
           <p className="text-center text-secondary font-semibold mt-4">
-            🎉 Harika! Tüm adımları tamamladın.
+            Harika! Tüm adımları tamamladın.
           </p>
         )}
       </motion.div>
 
       {/* Crisis Hotlines */}
       <motion.div
-        className="glass-card rounded-2xl p-6"
+        className="glass-card rounded-2xl p-6 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/20"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.3 }}
@@ -97,34 +154,36 @@ export default function EmergencyPage() {
         <h2 className="font-display font-bold text-lg text-foreground mb-4">Kriz Hatları</h2>
         <div className="space-y-3">
           <a
-            href="tel:182"
-            className="flex items-center justify-between p-4 bg-emergency/10 rounded-xl hover:bg-emergency/20 transition-colors"
+            href=""
+            className="flex items-center justify-between p-4 bg-emergency/10 rounded-xl hover:bg-emergency/20 transition-colors hover:border-emergency/50 hover:shadow-lg hover:shadow-emergency/20 hover:-translate-y-1"
           >
             <div>
-              <p className="font-bold text-foreground">182 ALO Sosyal Destek</p>
+              <p className="font-bold text-foreground">112 ALO Acil Destek</p>
               <p className="text-sm text-muted-foreground">7/24 Hizmet</p>
             </div>
-            <div className="w-12 h-12 rounded-full bg-emergency flex items-center justify-center">
+            <div className="w-15 h-15 rounded-full bg-emergency flex items-center justify-center">
               <Phone className="w-5 h-5 text-emergency-foreground" />
             </div>
           </a>
           <a
-            href="tel:+902128672500"
-            className="flex items-center justify-between p-4 bg-primary/10 rounded-xl hover:bg-primary/20 transition-colors"
+            href=""
+            className="flex items-center justify-between p-4 bg-primary/10 rounded-xl hover:bg-primary/20 transition-colors hover:border-primary/50 hover:shadow-lg hover:shadow-primary/20 hover:-translate-y-1"
           >
             <div>
               <p className="font-bold text-foreground">Arel PDR Birimi</p>
               <p className="text-sm text-muted-foreground">Mesai saatlerinde</p>
             </div>
-            <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center">
+            <div className="w-15 h-15 rounded-full bg-primary flex items-center justify-center">
               <Phone className="w-5 h-5 text-primary-foreground" />
+               |
+              <Mail className="mx-1 w-5 h-5 text-primary-foreground" />
             </div>
           </a>
         </div>
       </motion.div>
 
       <p className="text-xs text-muted-foreground text-center">
-        ⚠️ Bu sayfa profesyonel destek yerine geçmez. Acil durumlarda 182'yi arayın.
+        ⚠️ Bu sayfa profesyonel destek yerine geçmez. Acil durumlarda 112'yi arayın.
       </p>
     </div>
   );

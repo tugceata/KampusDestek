@@ -138,20 +138,18 @@ export default function DashboardLayout() {
               </div>
 
             </div>
-            
-            {/* SAĞ TARAF: Acil Destek, Profil ve Tema */}
-            <div className="flex items-center gap-3">
+
+
+               <div className="flex items-center gap-3">
               
               <Link
                 to="/dashboard/acil-destek"
-                className="flex items-center gap-2 px-4 py-2 bg-emergency/10 hover:bg-emergency/20 text-emergency font-bold rounded transition-all ring-3 ring-emergency/50 hover:ring-emergency/100 hover:shadow-lg hover:shadow-emergency/20 hover:-translate-y-0.5 group"
+                className="flex px-4 py-2 bg-emergency/10 hover:bg-emergency/20 text-emergency font-bold rounded transition-all ring-3 ring-emergency/50 hover:ring-emergency/100 hover:shadow-lg hover:shadow-emergency/20 hover:-translate-y-0.5 group"
               >
-                <AlertTriangle className="w-4 h-4 transition-transform duration-300 group-hover:scale-110" />
-                <span className="hidden sm:inline-block text-sm">Acil Destek</span>
+                <AlertTriangle className="mx-1 w-4 h-4 transition-transform duration-300 group-hover:scale-110" />
+                <span className="hidden sm:inline-block text-sm group-hover:scale-110">Destek</span>
               </Link>
-              </div>
 
-               <div className="flex items-center gap-3">
               <Link 
                 to="/dashboard/profil"
                 className="relative flex items-center justify-center w-10 h-10 rounded-full bg-background border-2 border-primary overflow-hidden group hover:border-primary hover:bg-primary/10 hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-1 transition-all duration-300"
