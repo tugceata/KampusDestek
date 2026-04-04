@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.models import db, ForumPost, ForumVote, User
+from app.models import db, ForumPost, ForumVote, User, ForumCategory
 
 forum_bp = Blueprint('forum', __name__)
 
@@ -8,16 +8,41 @@ forum_bp = Blueprint('forum', __name__)
 @jwt_required()
 def get_posts():
     """
-    Tüm forum postlarını getirir.
-    Varsayılan sıralama: En çok oy alan (upvote_count) üstte, sonra en yeni.
+    Tüm forum postlarını listeleyip filtreler.
+    Sayfalama, arama, kategori filtresi ve sıralama (newest/popular) destekler.
     """
     current_user_id = get_jwt_identity()
     
-    # is_hidden=False olan postları upvote_count'a göre çoktan aza doğru sırala
-    posts = ForumPost.query.filter_by(is_hidden=False).order_by(
-        ForumPost.upvote_count.desc(),
-        ForumPost.created_at.desc()
-    ).all()
+    # Query Parametreleri
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 20, type=int)
+    category = request.args.get('category', type=str)
+    search = request.args.get('search', type=str)
+    sort = request.args.get('sort', 'newest', type=str) # varsayılan newest
+
+    query = ForumPost.query.filter_by(is_hidden=False)
+
+    # Kategori Filtresi
+    if category:
+        try:
+            enum_cat = ForumCategory(category)
+            query = query.filter(ForumPost.category == enum_cat)
+        except ValueError:
+            pass # Geçersiz kategoriyse filtrelemeyi es geç veya hata dön (es geçiyoruz)
+
+    # Arama Filtresi
+    if search:
+        query = query.filter(ForumPost.content.ilike(f"%{search}%"))
+
+    # Sıralama
+    if sort == 'popular':
+        query = query.order_by(ForumPost.upvote_count.desc(), ForumPost.created_at.desc())
+    else:
+        query = query.order_by(ForumPost.created_at.desc())
+
+    # Sayfalama
+    paginated_posts = query.paginate(page=page, per_page=per_page, error_out=False)
+    posts = paginated_posts.items
     
     # Kullanıcının hangi postlara upvote attığını bul (frontend'de butonu seçili göstermek için)
     user_votes = ForumVote.query.filter_by(user_id=current_user_id).all()
@@ -26,9 +51,12 @@ def get_posts():
     # Tüm sonuçları formatla
     results = []
     for post in posts:
+        # Anonimlik için kullanıcının bölümünü al
+        author_department = post.user.department if post.user and post.user.department else "Bilinmiyor"
+
         results.append({
             "id": post.id,
-            "user_id": post.user_id,
+            "author_department": author_department,
             "category": post.category.value if post.category else None,
             "content": post.content,
             "upvote_count": post.upvote_count,
@@ -37,7 +65,13 @@ def get_posts():
             "is_upvoted_by_user": post.id in upvoted_post_ids
         })
         
-    return jsonify(results), 200
+    return jsonify({
+        "items": results,
+        "total": paginated_posts.total,
+        "pages": paginated_posts.pages,
+        "current_page": paginated_posts.page,
+        "per_page": paginated_posts.per_page
+    }), 200
 
 
 @forum_bp.route('/posts/<int:post_id>/upvote', methods=['POST'])
