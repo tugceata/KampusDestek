@@ -122,3 +122,57 @@ def toggle_upvote(post_id):
             "upvoted": True,
             "upvote_count": post.upvote_count
         }), 200
+
+@forum_bp.route('/posts', methods=['POST'])
+@jwt_required()
+def create_post():
+    """
+    Yeni bir forum postu oluşturur. (Anonim, sadece kategori ve içerik)
+    """
+    current_user_id = get_jwt_identity()
+    data = request.get_json() or {}
+    
+    category_str = data.get('category')
+    content = data.get('content')
+    
+    # Kategori Doğrulama
+    if not category_str:
+        return jsonify({"error": "Category is required"}), 400
+        
+    try:
+        category_enum = ForumCategory(category_str)
+    except ValueError:
+        return jsonify({"error": "Invalid category"}), 400
+        
+    # İçerik Doğrulama
+    if not content or not content.strip():
+        return jsonify({"error": "Content cannot be empty"}), 400
+        
+    content_len = len(content.strip())
+    if content_len < 10 or content_len > 2000:
+        return jsonify({"error": "Content must be between 10 and 2000 characters"}), 400
+        
+    new_post = ForumPost(
+        user_id=current_user_id,
+        category=category_enum,
+        content=content.strip()
+    )
+    
+    db.session.add(new_post)
+    db.session.commit()
+    
+    author = User.query.get(current_user_id)
+    author_department = author.department if author and author.department else "Bilinmiyor"
+    
+    return jsonify({
+        "message": "Post created successfully",
+        "post": {
+            "id": new_post.id,
+            "author_department": author_department,
+            "category": new_post.category.value,
+            "content": new_post.content,
+            "upvote_count": new_post.upvote_count,
+            "comment_count": new_post.comment_count,
+            "created_at": new_post.created_at.isoformat()
+        }
+    }), 201
