@@ -176,3 +176,49 @@ def create_post():
             "created_at": new_post.created_at.isoformat()
         }
     }), 201
+
+@forum_bp.route('/posts/<int:post_id>', methods=['GET'])
+@jwt_required()
+def get_post_detail(post_id):
+    """
+    Belirli bir postun detayını ve ona ait yorumları anonim olarak getirir.
+    """
+    current_user_id = get_jwt_identity()
+    post = ForumPost.query.get(post_id)
+    
+    if not post or post.is_hidden:
+        return jsonify({"error": "Post not found"}), 404
+        
+    # Post sahibinin detayları
+    author_department = post.user.department if post.user and post.user.department else "Bilinmiyor"
+    
+    # Kullanıcının postu upvote edip etmediği
+    user_vote = ForumVote.query.filter_by(post_id=post.id, user_id=current_user_id).first()
+    is_upvoted = user_vote is not None
+    
+    # Yorumları çek
+    comments = ForumComment.query.filter_by(post_id=post.id).order_by(ForumComment.created_at.asc()).all()
+    comments_data = []
+    
+    for comment in comments:
+        comment_author_dept = comment.user.department if comment.user and comment.user.department else "Bilinmiyor"
+        
+        comments_data.append({
+            "id": comment.id,
+            "author_department": comment_author_dept,
+            "content": comment.content,
+            "created_at": comment.created_at.isoformat() if comment.created_at else None,
+            "is_post_author": comment.user_id == post.user_id # Yorumu yazan kişi aynı zamanda postu atan kişi mi?
+        })
+        
+    return jsonify({
+        "id": post.id,
+        "author_department": author_department,
+        "category": post.category.value if post.category else None,
+        "content": post.content,
+        "upvote_count": post.upvote_count,
+        "comment_count": post.comment_count,
+        "created_at": post.created_at.isoformat() if post.created_at else None,
+        "is_upvoted_by_user": is_upvoted,
+        "comments": comments_data
+    }), 200
