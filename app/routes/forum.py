@@ -222,3 +222,51 @@ def get_post_detail(post_id):
         "is_upvoted_by_user": is_upvoted,
         "comments": comments_data
     }), 200
+
+@forum_bp.route('/posts/<int:post_id>/comments', methods=['POST'])
+@jwt_required()
+def add_comment(post_id):
+    """
+    Belirli bir posta anonim olarak yeni bir yorum ekler.
+    """
+    current_user_id = get_jwt_identity()
+    data = request.get_json() or {}
+    content = data.get('content', '')
+    
+    # Post var mı kontrol et
+    post = ForumPost.query.get(post_id)
+    if not post or post.is_hidden:
+        return jsonify({"error": "Post not found"}), 404
+        
+    # İçerik sınırlarını kontrol et
+    content_len = len(content.strip())
+    if content_len < 1 or content_len > 2000:
+        return jsonify({"error": "Comment must be between 1 and 2000 characters"}), 400
+        
+    # Yorum oluştur
+    new_comment = ForumComment(
+        post_id=post.id,
+        user_id=current_user_id,
+        content=content.strip()
+    )
+    db.session.add(new_comment)
+    
+    # Yorum sayısını güncelle
+    post.comment_count += 1
+    
+    db.session.commit()
+    
+    # Anonimlik için bölümü getir
+    author = User.query.get(current_user_id)
+    author_department = author.department if author and author.department else "Bilinmiyor"
+    
+    return jsonify({
+        "message": "Comment added successfully",
+        "comment": {
+            "id": new_comment.id,
+            "author_department": author_department,
+            "content": new_comment.content,
+            "created_at": new_comment.created_at.isoformat(),
+            "is_post_author": post.user_id == int(current_user_id)
+        }
+    }), 201
