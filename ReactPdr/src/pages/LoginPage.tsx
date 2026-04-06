@@ -38,11 +38,11 @@ export default function LoginPage() {
 
       const { token, role } = response.data;
 
-      // 4. Biletleri LocalStorage'a (tarayıcı cüzdanına) saklıyoruz
+      // Tokenlar lclstrg da tutulur
       localStorage.setItem("token", token);
       if (role) localStorage.setItem("userRole", role);
 
-      // 5. Başarı mesajı verip Dashboard'a uçuruyoruz
+      // Başarı mesajı verip Dashboard'a yönlendirilir.
       toast({ title: "Giriş Başarılı", description: "Hoş geldin!", variant: "default" });
       navigate("/dashboard");
 

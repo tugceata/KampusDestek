@@ -37,7 +37,7 @@ export function LandingFooter() {
         </div>
         <div className="border-t border-border pt-6">
           <p className="text-xs text-muted-foreground text-center leading-relaxed">
-            ⚠️ Bu platform profesyonel psikolojik destek yerine geçmez. Acil durumlarda 182 ALO Sosyal Destek hattını arayınız.
+            ⚠️ Bu platform profesyonel psikolojik destek yerine geçmez. Acil durumlarda 112 ALO Sosyal Destek hattını arayınız.
           </p>
           <p className="text-xs text-muted-foreground text-center mt-2">
             © 2026 KampüsDestek. Tüm hakları saklıdır.

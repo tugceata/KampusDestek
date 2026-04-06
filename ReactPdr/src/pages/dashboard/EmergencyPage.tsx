@@ -175,7 +175,6 @@ export default function EmergencyPage() {
             </div>
             <div className="w-15 h-15 rounded-full bg-primary flex items-center justify-center">
               <Phone className="w-5 h-5 text-primary-foreground" />
-               |
               <Mail className="mx-1 w-5 h-5 text-primary-foreground" />
             </div>
           </a>
