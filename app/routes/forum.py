@@ -1,8 +1,11 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.models import db, ForumPost, ForumVote, User, ForumCategory
+from app.models import db, ForumPost, ForumVote, ForumComment, User, ForumCategory, Report, ReportCategory
 
 forum_bp = Blueprint('forum', __name__)
+
+# Kaç şikayette içerik otomatik gizlenir
+REPORT_THRESHOLD = 3
 
 @forum_bp.route('/posts', methods=['GET'])
 @jwt_required()
@@ -270,3 +273,79 @@ def add_comment(post_id):
             "is_post_author": post.user_id == int(current_user_id)
         }
     }), 201
+
+
+@forum_bp.route('/posts/<int:post_id>/report', methods=['POST'])
+@jwt_required()
+def report_post(post_id):
+    """
+    Belirli bir forumu şikayet eder.
+    
+    Kabul edilen kategoriler: kufur, spam, zararli_tavsiye
+    - Kullanıcı başına post başına bir şikayet hakkı vardır.
+    - 3+ şikayet alan post otomatik olarak gizlenir (is_hidden=True).
+    """
+    current_user_id = get_jwt_identity()
+    data = request.get_json() or {}
+
+    # Post var mı?
+    post = ForumPost.query.get(post_id)
+    if not post:
+        return jsonify({"error": "Post bulunamadı"}), 404
+
+    # Zaten gizlenmiş postları da şikayet etmek mantıklı değil, ama izin veriyoruz
+    # (admin görsün diye kayıt düşülsün)
+
+    # Kategori doğrulama
+    category_str = data.get('category')
+    if not category_str:
+        return jsonify({"error": "Şikayet kategorisi zorunludur. (kufur, spam, zararli_tavsiye)"}), 400
+
+    try:
+        report_category = ReportCategory(category_str)
+    except ValueError:
+        return jsonify({
+            "error": "Geçersiz kategori. Kabul edilen değerler: kufur, spam, zararli_tavsiye"
+        }), 400
+
+    # Aynı kullanıcı aynı posta daha önce şikayet etmiş mi?
+    existing_report = Report.query.filter_by(
+        post_id=post_id,
+        user_id=current_user_id
+    ).first()
+
+    if existing_report:
+        return jsonify({
+            "error": "Bu içeriği zaten şikayet ettiniz. Bir içeriği yalnızca bir kez şikayet edebilirsiniz."
+        }), 409
+
+    # Yeni şikayet kaydı oluştur
+    new_report = Report(
+        post_id=post_id,
+        user_id=current_user_id,
+        category=report_category
+    )
+    db.session.add(new_report)
+    db.session.flush()  # ID almak için flush, commit henüz yok
+
+    # Bu post için toplam şikayet sayısını hesapla
+    total_reports = Report.query.filter_by(post_id=post_id).count()
+
+    # Eşiğe ulaşıldıysa içeriği otomatik gizle
+    auto_hidden = False
+    if total_reports >= REPORT_THRESHOLD and not post.is_hidden:
+        post.is_hidden = True
+        auto_hidden = True
+
+    db.session.commit()
+
+    response = {
+        "message": "Şikayetiniz alındı. İnceleme için gönderildi.",
+        "report_count": total_reports,
+        "auto_hidden": auto_hidden
+    }
+
+    if auto_hidden:
+        response["info"] = "İçerik yeterli sayıda şikayet aldığı için otomatik olarak gizlendi ve admin incelemesine alındı."
+
+    return jsonify(response), 201
