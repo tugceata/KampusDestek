@@ -14,7 +14,7 @@ def get_posts():
     Tüm forum postlarını listeleyip filtreler.
     Sayfalama, arama, kategori filtresi ve sıralama (newest/popular) destekler.
     """
-    current_user_id = get_jwt_identity()
+    current_user_id = int(get_jwt_identity())
     
     # Query Parametreleri
     page = request.args.get('page', 1, type=int)
@@ -84,14 +84,14 @@ def toggle_upvote(post_id):
     Belirtilen post için upvote işlemini toggle (aç/kapat) yapar.
     Kullanıcı daha önce oy vermişse oyu geri alır, vermemişse oy ekler.
     """
-    current_user_id = get_jwt_identity()
+    current_user_id = int(get_jwt_identity())
     
     post = ForumPost.query.get(post_id)
     if not post:
-        return jsonify({"error": "Post not found"}), 404
+        return jsonify({"error": "Gönderi bulunamadı"}), 404
         
     if post.is_hidden:
-        return jsonify({"error": "This post is hidden"}), 403
+        return jsonify({"error": "Bu gönderi gizlenmiştir"}), 403
 
     # Kullanıcının bu post için daha önceden oyu var mı kontrol et
     existing_vote = ForumVote.query.filter_by(post_id=post_id, user_id=current_user_id).first()
@@ -107,7 +107,7 @@ def toggle_upvote(post_id):
         db.session.commit()
         
         return jsonify({
-            "message": "Upvote removed", 
+            "message": "Beğeni geri alındı", 
             "upvoted": False,
             "upvote_count": post.upvote_count
         }), 200
@@ -121,7 +121,7 @@ def toggle_upvote(post_id):
         db.session.commit()
         
         return jsonify({
-            "message": "Upvote added", 
+            "message": "Beğeni eklendi", 
             "upvoted": True,
             "upvote_count": post.upvote_count
         }), 200
@@ -132,7 +132,7 @@ def create_post():
     """
     Yeni bir forum postu oluşturur. (Anonim, sadece kategori ve içerik)
     """
-    current_user_id = get_jwt_identity()
+    current_user_id = int(get_jwt_identity())
     data = request.get_json() or {}
     
     category_str = data.get('category')
@@ -140,20 +140,20 @@ def create_post():
     
     # Kategori Doğrulama
     if not category_str:
-        return jsonify({"error": "Category is required"}), 400
+        return jsonify({"error": "Kategori zorunludur"}), 400
         
     try:
         category_enum = ForumCategory(category_str)
     except ValueError:
-        return jsonify({"error": "Invalid category"}), 400
+        return jsonify({"error": "Geçersiz kategori"}), 400
         
     # İçerik Doğrulama
     if not content or not content.strip():
-        return jsonify({"error": "Content cannot be empty"}), 400
+        return jsonify({"error": "İçerik boş olamaz"}), 400
         
     content_len = len(content.strip())
     if content_len < 10 or content_len > 2000:
-        return jsonify({"error": "Content must be between 10 and 2000 characters"}), 400
+        return jsonify({"error": "İçerik 10 ile 2000 karakter arasında olmalıdır"}), 400
         
     new_post = ForumPost(
         user_id=current_user_id,
@@ -168,7 +168,7 @@ def create_post():
     author_department = author.department if author and author.department else "Bilinmiyor"
     
     return jsonify({
-        "message": "Post created successfully",
+        "message": "Gönderi başarıyla oluşturuldu",
         "post": {
             "id": new_post.id,
             "author_department": author_department,
@@ -186,11 +186,11 @@ def get_post_detail(post_id):
     """
     Belirli bir postun detayını ve ona ait yorumları anonim olarak getirir.
     """
-    current_user_id = get_jwt_identity()
+    current_user_id = int(get_jwt_identity())
     post = ForumPost.query.get(post_id)
     
     if not post or post.is_hidden:
-        return jsonify({"error": "Post not found"}), 404
+        return jsonify({"error": "Gönderi bulunamadı"}), 404
         
     # Post sahibinin detayları
     author_department = post.user.department if post.user and post.user.department else "Bilinmiyor"
@@ -210,8 +210,7 @@ def get_post_detail(post_id):
             "id": comment.id,
             "author_department": comment_author_dept,
             "content": comment.content,
-            "created_at": comment.created_at.isoformat() if comment.created_at else None,
-            "is_post_author": comment.user_id == post.user_id # Yorumu yazan kişi aynı zamanda postu atan kişi mi?
+            "created_at": comment.created_at.isoformat() if comment.created_at else None
         })
         
     return jsonify({
@@ -232,19 +231,19 @@ def add_comment(post_id):
     """
     Belirli bir posta anonim olarak yeni bir yorum ekler.
     """
-    current_user_id = get_jwt_identity()
+    current_user_id = int(get_jwt_identity())
     data = request.get_json() or {}
     content = data.get('content', '')
     
     # Post var mı kontrol et
     post = ForumPost.query.get(post_id)
     if not post or post.is_hidden:
-        return jsonify({"error": "Post not found"}), 404
+        return jsonify({"error": "Gönderi bulunamadı"}), 404
         
     # İçerik sınırlarını kontrol et
     content_len = len(content.strip())
-    if content_len < 1 or content_len > 2000:
-        return jsonify({"error": "Comment must be between 1 and 2000 characters"}), 400
+    if content_len < 2 or content_len > 2000:
+        return jsonify({"error": "Yorum 2 ile 2000 karakter arasında olmalıdır"}), 400
         
     # Yorum oluştur
     new_comment = ForumComment(
@@ -264,13 +263,12 @@ def add_comment(post_id):
     author_department = author.department if author and author.department else "Bilinmiyor"
     
     return jsonify({
-        "message": "Comment added successfully",
+        "message": "Yorum başarıyla eklendi",
         "comment": {
             "id": new_comment.id,
             "author_department": author_department,
             "content": new_comment.content,
-            "created_at": new_comment.created_at.isoformat(),
-            "is_post_author": post.user_id == int(current_user_id)
+            "created_at": new_comment.created_at.isoformat()
         }
     }), 201
 
@@ -285,7 +283,7 @@ def report_post(post_id):
     - Kullanıcı başına post başına bir şikayet hakkı vardır.
     - 3+ şikayet alan post otomatik olarak gizlenir (is_hidden=True).
     """
-    current_user_id = get_jwt_identity()
+    current_user_id = int(get_jwt_identity())
     data = request.get_json() or {}
 
     # Post var mı?
