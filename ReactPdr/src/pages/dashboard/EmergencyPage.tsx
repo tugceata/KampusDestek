@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Phone, RefreshCw, Mail } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const steps5421 = [
   { count: 5, sense: "gör", desc: "Etrafında gördüğün 5 şey "  },
@@ -153,31 +154,37 @@ export default function EmergencyPage() {
       >
         <h2 className="font-display font-bold text-lg text-foreground mb-4">Kriz Hatları</h2>
         <div className="space-y-3">
-          <a
-            href=""
+          
+          {/* SİHİRLİ DOKUNUŞ 1: <a> yerine Link, href yerine to kullanıyoruz */}
+          <Link
+            to="/dashboard/iletisim"
             className="flex items-center justify-between p-4 bg-emergency/10 rounded-xl hover:bg-emergency/20 transition-colors hover:border-emergency/50 hover:shadow-lg hover:shadow-emergency/20 hover:-translate-y-1"
           >
             <div>
               <p className="font-bold text-foreground">112 ALO Acil Destek</p>
               <p className="text-sm text-muted-foreground">7/24 Hizmet</p>
             </div>
-            <div className="w-15 h-15 rounded-full bg-emergency flex items-center justify-center">
+            {/* Tailwind'de w-15 h-15 standart değildir, onları w-12 h-12 yaptım ki tam yuvarlak çıksın */}
+            <div className="w-12 h-12 rounded-full bg-emergency flex items-center justify-center">
               <Phone className="w-5 h-5 text-emergency-foreground" />
             </div>
-          </a>
-          <a
-            href=""
+          </Link>
+
+          {/* SİHİRLİ DOKUNUŞ 2 */}
+          <Link
+            to="/dashboard/iletisim"
             className="flex items-center justify-between p-4 bg-primary/10 rounded-xl hover:bg-primary/20 transition-colors hover:border-primary/50 hover:shadow-lg hover:shadow-primary/20 hover:-translate-y-1"
           >
             <div>
               <p className="font-bold text-foreground">Arel PDR Birimi</p>
               <p className="text-sm text-muted-foreground">Mesai saatlerinde</p>
             </div>
-            <div className="w-15 h-15 rounded-full bg-primary flex items-center justify-center">
-              <Phone className="w-5 h-5 text-primary-foreground" />
-              <Mail className="mx-1 w-5 h-5 text-primary-foreground" />
+            <div className="w-16 h-12 rounded-2xl bg-primary flex items-center justify-center gap-1">
+              <Phone className="w-4 h-4 text-primary-foreground" />
+              <Mail className="w-4 h-4 text-primary-foreground" />
             </div>
-          </a>
+          </Link>
+          
         </div>
       </motion.div>
 

@@ -84,3 +84,10 @@
     background: linear-gradient(160deg, hsl(250 20% 10%), hsl(253 75% 12%));
   }
 }
+
+/* Bildirimleri (Toast) Pop-up'ların ve karanlık perdelerin üstüne zorla çıkarma */
+[data-radix-toast-viewport],
+ol[data-sonner-toaster],
+.fixed.z-50.flex.max-h-screen {
+  z-index: 99999 !important;
+}

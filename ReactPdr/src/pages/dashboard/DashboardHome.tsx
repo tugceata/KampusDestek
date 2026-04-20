@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, MessageSquare, TrendingUp, Droplets, Moon, Users, GraduationCap, TreePine, Loader2, AlertCircle } from "lucide-react";
+import { BookOpen, MessageSquare, TrendingUp, Droplets, Moon, Users, GraduationCap, TreePine, Loader2, AlertCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
@@ -243,11 +243,19 @@ const generateChartData = () => {
       <AnimatePresence>
         {moodAlertData && (
           <motion.div
-            className="border-emergency/50 bg-emergency/15 border-l-4 border-destructive rounded-r-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm group hover:border-warning/50 hover:shadow-lg hover:shadow-warning/20 hover:-translate-y-1"
+            className="relative border-emergency/50 bg-emergency/15 border-l-4 border-destructive rounded-r-2xl p-5 pr-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm group hover:border-warning/50 hover:shadow-lg hover:shadow-warning/20 hover:-translate-y-1"
             initial={{ opacity: 0, height: 0, y: -20 }}
             animate={{ opacity: 1, height: "auto", y: 0 }}
             exit={{ opacity: 0, height: 0, y: -20 }}
           >
+            {/* KAPATMA BUTONU (Erteleme Mantığı: Sayfa yenilenince geri gelir) */}
+            <button 
+              onClick={() => setMoodAlertData(null)}
+              className="absolute top-3 right-3 text-destructive/60 hover:text-destructive hover:bg-destructive/10 rounded-full p-1 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
             <div className="flex items-start gap-4">
               <AlertCircle className="w-8 h-8 text-warning text-destructivem flex-shrink-0 mt-1" />
               <div>
@@ -312,7 +320,7 @@ const generateChartData = () => {
           />
           <Button
             variant="hero-outline" 
-            className={`w-full mt-4 font-bold transition-all ${isVotedToday ? "border-muted bg-secondary text-secondary-foreground hover:bg-secondary/90 group hover:border-secondary/50 hover:shadow-lg hover:shadow-secondary/20 hover:-translate-y-1" : ""}`}
+            className={`w-full mt-4 font-bold transition-all ${isVotedToday ? "border-muted bg-secondary text-secondary-foreground hover:bg-secondary/90 group hover:border-secondary/50 hover:shadow-lg hover:shadow-secondary/20 hover:-translate-y-0.5" : ""}`}
             disabled={!selectedMood || isLoading}
             onClick={handleSaveMood}
           >

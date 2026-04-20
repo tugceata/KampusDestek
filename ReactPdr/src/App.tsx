@@ -9,6 +9,7 @@ import RegisterPage from "./pages/RegisterPage";
 import DashboardLayout from "./components/dashboard/DashboardLayout";
 import DashboardHome from "./pages/dashboard/DashboardHome";
 import ForumPage from "./pages/dashboard/ForumPage";
+import ContactPage from "./pages/dashboard/ContactPage";
 import BlogPage from "./pages/dashboard/BlogPage";
 import EmergencyPage from "./pages/dashboard/EmergencyPage";
 import ProfilePage from "./pages/dashboard/ProfilePage";
@@ -30,6 +31,7 @@ const App = () => (
             <Route index element={<DashboardHome />} />
             <Route path="forum" element={<ForumPage />} />
             <Route path="blog" element={<BlogPage />} />
+            <Route path="iletisim" element={<ContactPage />} />
             <Route path="acil-destek" element={<EmergencyPage />} />
             <Route path="profil" element={<ProfilePage />} />
           </Route>
