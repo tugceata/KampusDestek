@@ -1,7 +1,7 @@
 """
-KampusDestek - Veritabani Modelleri
+KampusDestek - Veritabanı Modelleri
 ===================================
-SQLAlchemy ORM ile tanimlanmis tum tablolar.
+SQLAlchemy ORM ile tanımlanmış tüm tablolar.
 """
 
 from flask_sqlalchemy import SQLAlchemy
@@ -11,7 +11,7 @@ import enum
 db = SQLAlchemy()
 
 
-# ==================== ENUM TIPLERI ====================
+# ==================== ENUM TİPLERİ ====================
 
 class UserRole(enum.Enum):
     ogrenci = "ogrenci"
@@ -34,10 +34,10 @@ class ForumCategory(enum.Enum):
     iliskiler = "iliskiler"
 
 
-# ==================== KIMLIK DOGRULAMA ====================
+# ==================== KİMLİK DOĞRULAMA ====================
 
 class AuthUser(db.Model):
-    """Giris bilgileri tablosu."""
+    """Giriş bilgileri tablosu."""
     __tablename__ = "auth_users"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -46,7 +46,7 @@ class AuthUser(db.Model):
     email_verified = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
-    # Iliski: auth_user -> user (bire bir)
+    # İlişki: auth_user -> user (bire bir)
     user = db.relationship("User", backref="auth", uselist=False, cascade="all, delete-orphan")
 
     def __repr__(self):
@@ -56,7 +56,7 @@ class AuthUser(db.Model):
 # ==================== KULLANICI ====================
 
 class User(db.Model):
-    """Kullanici profil tablosu. Rol, bolum ve sinif bilgileri."""
+    """Kullanıcı profil tablosu. Rol, bölüm ve sınıf bilgileri."""
     __tablename__ = "users"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -66,7 +66,7 @@ class User(db.Model):
     grade = db.Column(db.Integer)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
-    # Iliskiler
+    # İlişkiler
     anonymous_profile = db.relationship("AnonymousProfile", backref="user", uselist=False, cascade="all, delete-orphan")
     mood_entries = db.relationship("MoodEntry", backref="user", cascade="all, delete-orphan")
     forum_posts = db.relationship("ForumPost", backref="user", cascade="all, delete-orphan")
@@ -82,10 +82,10 @@ class User(db.Model):
         return f"<User {self.id} role={self.role.value}>"
 
 
-# ==================== ANONIM PROFIL ====================
+# ==================== ANONİM PROFİL ====================
 
 class AnonymousProfile(db.Model):
-    """Anonim profil bilgileri. Kimlik gizliligi icin ayri tablo."""
+    """Anonim profil bilgileri. Kimlik gizliliği için ayrı tablo."""
     __tablename__ = "anonymous_profiles"
 
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
@@ -100,18 +100,18 @@ class AnonymousProfile(db.Model):
 # ==================== MOOD TRACKER ====================
 
 class MoodEntry(db.Model):
-    """Gunluk ruh hali kayitlari. Gunde bir kayit."""
+    """Günlük ruh hali kayıtları. Günde bir kayıt."""
     __tablename__ = "mood_entries"
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     mood_value = db.Column(db.Integer, nullable=False)  # 1-5 arasi
     note = db.Column(db.String(500))
-    mood_tag = db.Column(db.String(50))  # opsiyonel etiket: "anksiyet", "mutlu", "yorgun" vs.
+    #mood_tag = db.Column(db.String(50))  # opsiyonel etiket: "anksiyet", "mutlu", "yorgun" vs.
     entry_date = db.Column(db.Date, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
-    # Gunde bir kayit kisitlamasi
+    # Günde bir kayıt kısıtlaması
     __table_args__ = (
         db.UniqueConstraint("user_id", "entry_date", name="uq_mood_user_date"),
         db.CheckConstraint("mood_value BETWEEN 1 AND 5", name="chk_mood_value"),
@@ -121,10 +121,10 @@ class MoodEntry(db.Model):
         return f"<MoodEntry user={self.user_id} date={self.entry_date} mood={self.mood_value}>"
 
 
-# ==================== KRIZ UYARILARI ====================
+# ==================== KRİZ UYARILARI ====================
 
 class CrisisAlert(db.Model):
-    """7+ gun olumsuz mood tespit edildiginde olusturulan uyari kaydi."""
+    """7+ gün olumsuz mood tespit edildiğinde oluşturulan uyarı kaydı."""
     __tablename__ = "crisis_alerts"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -139,7 +139,7 @@ class CrisisAlert(db.Model):
 # ==================== FORUM ====================
 
 class ForumPost(db.Model):
-    """Forum paylasimlari."""
+    """Forum paylaşımları."""
     __tablename__ = "forum_posts"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -152,7 +152,7 @@ class ForumPost(db.Model):
     comment_count = db.Column(db.Integer, default=0)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
-    # Iliskiler
+    # İlişkiler
     comments = db.relationship("ForumComment", backref="post", cascade="all, delete-orphan")
     votes = db.relationship("ForumVote", backref="post", cascade="all, delete-orphan")
     post_reports = db.relationship("Report", backref="post", cascade="all, delete-orphan")
@@ -162,7 +162,7 @@ class ForumPost(db.Model):
 
 
 class ForumComment(db.Model):
-    """Forum yorumlari."""
+    """Forum yorumları."""
     __tablename__ = "forum_comments"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -176,7 +176,7 @@ class ForumComment(db.Model):
 
 
 class ForumVote(db.Model):
-    """Forum oylari (upvote). Kullanici basina post basina bir oy."""
+    """Forum oyları (upvote). Kullanıcı başına post başına bir oy."""
     __tablename__ = "forum_votes"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -192,10 +192,10 @@ class ForumVote(db.Model):
         return f"<ForumVote post={self.post_id} user={self.user_id}>"
 
 
-# ==================== SIKAYETLER ====================
+# ==================== ŞİKAYETLER ====================
 
 class Report(db.Model):
-    """Icerik sikayetleri. 3+ sikayette icerik otomatik gizlenir."""
+    """İçerik şikayetleri. 3+ şikayette içerik otomatik gizlenir."""
     __tablename__ = "reports"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -215,7 +215,7 @@ class Report(db.Model):
 # ==================== BLOG ====================
 
 class BlogPost(db.Model):
-    """PDR uzmanlari tarafindan olusturulan blog yazilari."""
+    """PDR uzmanları tarafından oluşturulan blog yazıları."""
     __tablename__ = "blog_posts"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -235,7 +235,7 @@ class BlogPost(db.Model):
 # ==================== MOTIVASYON ====================
 
 class MotivationMessage(db.Model):
-    """Gunluk motivasyon mesajlari. 30 mesaj dongusel olarak gosterilir."""
+    """Günlük motivasyon mesajları. 30 mesaj döngüsel olarak gösterilir."""
     __tablename__ = "motivation_messages"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -250,7 +250,7 @@ class MotivationMessage(db.Model):
 # ==================== UYARILAR ====================
 
 class Warning(db.Model):
-    """Admin tarafindan kullanicilara verilen uyarilar."""
+    """Admin tarafından kullanıcılara verilen uyarılar."""
     __tablename__ = "warnings"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -263,10 +263,10 @@ class Warning(db.Model):
         return f"<Warning user={self.user_id} by={self.admin_id}>"
 
 
-# ==================== BASLANGIC VERILERI ====================
+# ==================== BAŞLANGIÇ VERİLERİ ====================
 
 def seed_motivation_messages():
-    """30 motivasyon mesajini veritabanina yukler (ilk kurulumda calistirilir)."""
+    """30 motivasyon mesajını veritabanına yükler (ilk kurulumda çalıştırılır)."""
     messages = [
         (1, "Bugün zor gelebilir, ama yarın bugünün gücüyle başlayacaksın."),
         (2, "Küçük adımlar da ilerlemedir. Kendine güven."),

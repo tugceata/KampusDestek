@@ -1,91 +1,106 @@
 from flask import Blueprint, request, jsonify
 from app.models import db, AuthUser, User, UserRole, AnonymousProfile
-from flask_jwt_extended import create_access_token
+from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
 import bcrypt
+import random
 
 auth_bp = Blueprint('auth_bp', __name__)
 
 
-
+# ─────────────────────────────────────────
 # POST /api/auth/register
-
+# Sadece öğrenci kaydı. PDR ve admin DBeaver'dan elle eklenir.
+# ─────────────────────────────────────────
 @auth_bp.route("/register", methods=["POST"])
 def register():
     data = request.get_json()
-
-    email    = (data.get("email") or "").strip().lower()
-    password = data.get("password") or ""
-    username = (data.get("username") or "").strip()
+    email      = (data.get("email") or "").strip().lower()
+    password   = data.get("password") or ""
     department = (data.get("department") or "").strip()
-    year = data.get("year")
+    year       = data.get("year")
 
-    # 1) Alan kontrolü
+    # 1) Email ve şifre zorunlu
     if not email or not password:
         return jsonify({"error": "Email ve şifre zorunludur."}), 400
 
-    # 2) Uzantı ve Rol kontrolü
-    if email.endswith("@istanbularel.edu.tr"):
-        role_enum = UserRole.ogrenci
-    elif email.endswith("@arel.edu.tr"):
-        role_enum = UserRole.pdr_uzmani
-    else:
-        return jsonify({"error": "Sadece @istanbularel.edu.tr veya @arel.edu.tr uzantılı e-posta kabul edilir."}), 400
+    # 2) Sadece @istanbularel.edu.tr kabul edilir
+    if not email.endswith("@istanbularel.edu.tr"):
+        return jsonify({"error": "Sadece @istanbularel.edu.tr uzantılı e-posta kabul edilir."}), 400
 
-    # 3) Şifre uzunluğu
-    if len(password) < 6:
-        return jsonify({"error": "Şifre en az 6 karakter olmalıdır."}), 400
+    # 3) Şifre en az 8 karakter
+    if len(password) < 8:
+        return jsonify({"error": "Şifre en az 8 karakter olmalıdır."}), 400
 
-    # 4) Duplicate email kontrolü
+    # 4) Bölüm ve sınıf zorunlu (öğrenci için)
+    if not department:
+        return jsonify({"error": "Bölüm zorunludur."}), 400
+
+    try:
+        grade_val = int(year)
+        if grade_val not in [1, 2, 3, 4]:
+            raise ValueError
+    except (TypeError, ValueError):
+        return jsonify({"error": "Sınıf 1-4 arasında olmalıdır."}), 400
+
+    # 5) Email daha önce kayıtlı mı?
     if AuthUser.query.filter_by(email=email).first():
         return jsonify({"error": "Bu e-posta adresi zaten kayıtlı."}), 409
 
-    # 5) Şifre hash'leme (bcrypt)
-    password_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    # 6) Şifre hashleme
+    password_hash = bcrypt.hashpw(
+        password.encode("utf-8"),
+        bcrypt.gensalt()
+    ).decode("utf-8")
 
-    # 6) AuthUser oluştur
+    # 7) AuthUser oluştur
     auth_user = AuthUser(email=email, password_hash=password_hash)
     db.session.add(auth_user)
-    db.session.flush()  # auth_user.id'yi almak için commit öncesi flush
+    db.session.flush()
 
-    # 7) User profili oluştur
-    try:
-        grade_val = int(year) if year else None
-    except ValueError:
-        grade_val = None
-
-    user = User(auth_id=auth_user.id, role=role_enum, department=department, grade=grade_val)
+    # 8) User profili oluştur (herkes öğrenci)
+    user = User(
+        auth_id=auth_user.id,
+        role=UserRole.ogrenci,
+        department=department,
+        grade=grade_val
+    )
     db.session.add(user)
-    db.session.flush() # user.id'yi almak için
+    db.session.flush()
 
-    # 8) Anonim profil oluştur
-    if username:
-        if AnonymousProfile.query.filter_by(anonymous_name=username).first():
-            db.session.rollback()
-            return jsonify({"error": "Bu anonim kullanıcı adı zaten kullanımda."}), 409
-        
-        anon_profile = AnonymousProfile(user_id=user.id, anonymous_name=username)
-        db.session.add(anon_profile)
+    # 9) Anonim profil oluştur (sistem otomatik atar)
+    anonymous_name = f"Kullanıcı_{random.randint(10000, 99999)}"
+
+    # Duplicate kontrolü (çok düşük ihtimal ama güvenlik için)
+    while AnonymousProfile.query.filter_by(anonymous_name=anonymous_name).first():
+        anonymous_name = f"Kullanıcı_{random.randint(10000, 99999)}"
+
+    anon_profile = AnonymousProfile(
+        user_id=user.id,
+        anonymous_name=anonymous_name
+    )
+    db.session.add(anon_profile)
 
     db.session.commit()
 
     return jsonify({
         "message": "Kayıt başarılı.",
         "user_id": user.id,
-        "email": auth_user.email
+        "anonymous_name": anonymous_name
     }), 201
 
 
-
+# ─────────────────────────────────────────
 # POST /api/auth/login
-
+# Herkes aynı formdan giriş yapar.
+# Backend role göre frontend yönlendirir.
+# ─────────────────────────────────────────
 @auth_bp.route("/login", methods=["POST"])
 def login():
     data = request.get_json()
-
     email    = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
 
-    # 1) Alan kontrolü
+    # 1) Email ve şifre zorunlu
     if not email or not password:
         return jsonify({"error": "Email ve şifre zorunludur."}), 400
 
@@ -94,29 +109,61 @@ def login():
     if not auth_user:
         return jsonify({"error": "E-posta veya şifre hatalı."}), 401
 
-    # 3) Şifre karşılaştırma
-    password_matches = bcrypt.checkpw(
+    # 3) Şifre kontrolü
+    if not bcrypt.checkpw(
         password.encode("utf-8"),
         auth_user.password_hash.encode("utf-8")
-    )
-    if not password_matches:
+    ):
         return jsonify({"error": "E-posta veya şifre hatalı."}), 401
 
-    # 4) JWT token üret (identity: auth_user.id) ve role bilgisini göm
-    role_str = auth_user.user.role.value if auth_user.user else "ogrenci"
-    token = create_access_token(identity=str(auth_user.id), additional_claims={"role": role_str})
+    # 4) User ve anonim profil bilgilerini al
+    user = auth_user.user
+    if not user:
+        return jsonify({"error": "Kullanıcı profili bulunamadı."}), 500
+
+    anon = user.anonymous_profile
+
+    # 5) JWT token oluştur (identity = users.id)
+    token = create_access_token(identity=str(user.id))
 
     return jsonify({
         "message": "Giriş başarılı.",
         "token": token,
-        "role": role_str,
-        "user_id": auth_user.user.id if auth_user.user else None,
-        "email": auth_user.email
+        "user_id": user.id,
+        "role": user.role.value,
+        "department": user.department,
+        "anonymous_name": anon.anonymous_name if anon else None
     }), 200
 
 
-# GET /api/auth/test  (canlılık kontrolü)
+# ─────────────────────────────────────────
+# GET /api/auth/me
+# Token ile mevcut kullanıcı bilgilerini döndürür.
+# ─────────────────────────────────────────
+@auth_bp.route("/me", methods=["GET"])
+@jwt_required()
+def get_me():
+    user_id = get_jwt_identity()
+    user = User.query.get(int(user_id))
 
+    if not user:
+        return jsonify({"error": "Kullanıcı bulunamadı."}), 404
+
+    anon = user.anonymous_profile
+
+    return jsonify({
+        "user_id": user.id,
+        "role": user.role.value,
+        "department": user.department,
+        "grade": user.grade,
+        "anonymous_name": anon.anonymous_name if anon else None
+    }), 200
+
+
+# ─────────────────────────────────────────
+# GET /api/auth/test
+# API canlılık kontrolü
+# ─────────────────────────────────────────
 @auth_bp.route("/test", methods=["GET"])
 def test():
     return jsonify({"message": "Auth route çalışıyor!"}), 200
