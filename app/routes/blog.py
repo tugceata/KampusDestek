@@ -1,0 +1,136 @@
+"""
+KampusDestek - Blog Route'ları
+==============================
+PDR uzmanlarına yönelik blog yazısı oluşturma, düzenleme ve silme endpoint'leri.
+Yayınlanan yazılar herkese açık, taslaklar yalnızca yazara görünür.
+"""
+
+from flask import Blueprint, request, jsonify
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from app.models import db, BlogPost, User, UserRole
+from datetime import datetime, timezone
+import re
+import unicodedata
+
+blog_bp = Blueprint('blog', __name__)
+
+
+# ==================== YARDIMCI FONKSİYONLAR ====================
+
+def _pdr_required(current_user_id: int):
+    """
+    Kullanıcının PDR uzmanı veya admin olup olmadığını kontrol eder.
+    PDR değilse (403, hata mesajı) döndürür; geçerliyse None döndürür.
+    """
+    user = User.query.get(current_user_id)
+    if not user:
+        return jsonify({"error": "Kullanıcı bulunamadı."}), 403
+    if user.role not in (UserRole.pdr_uzmani, UserRole.admin):
+        return jsonify({"error": "Bu işlem yalnızca PDR uzmanları tarafından gerçekleştirilebilir."}), 403
+    return None
+
+
+def _generate_slug(title: str) -> str:
+    """
+    Başlıktan URL dostu benzersiz bir slug üretir.
+    Türkçe karakterleri ASCII karşılıklarıyla değiştirir.
+    """
+    tr_map = str.maketrans("çğıiöşüÇĞİIÖŞÜ", "cgiiiosuCGIIOSU")
+    slug = title.translate(tr_map)
+    # Normalize & küçüt
+    slug = unicodedata.normalize("NFKD", slug)
+    slug = slug.encode("ascii", "ignore").decode("ascii")
+    slug = slug.lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", slug).strip("-")
+
+    # Benzersizlik: aynı slug varsa -2, -3 … ekle
+    base = slug
+    counter = 1
+    while BlogPost.query.filter_by(slug=slug).first():
+        counter += 1
+        slug = f"{base}-{counter}"
+
+    return slug
+
+
+def _serialize_post(post: BlogPost) -> dict:
+    """BlogPost nesnesini JSON uyumlu dict'e dönüştürür."""
+    return {
+        "id": post.id,
+        "title": post.title,
+        "slug": post.slug,
+        "content": post.content,
+        "category": post.category,
+        "is_published": post.is_published,
+        "published_at": post.published_at.isoformat() if post.published_at else None,
+        "created_at": post.created_at.isoformat() if post.created_at else None,
+        "author_id": post.author_id,
+    }
+
+
+# ==================== ENDPOINT'LER ====================
+
+@blog_bp.route('/posts', methods=['POST'])
+@jwt_required()
+def create_blog_post():
+    """
+    Yeni bir blog yazısı oluşturur.
+
+    Yalnızca PDR uzmanı veya admin erişebilir.
+    Zorunlu alanlar: title, content, category
+    Opsiyonel alan: is_published (varsayılan: false → taslak)
+
+    Slug başlıktan otomatik üretilir.
+    """
+    current_user_id = int(get_jwt_identity())
+
+    # Rol kontrolü
+    error_response = _pdr_required(current_user_id)
+    if error_response:
+        return error_response
+
+    data = request.get_json() or {}
+
+    # --- Zorunlu alan: title ---
+    title = data.get('title', '').strip()
+    if not title:
+        return jsonify({"error": "Başlık zorunludur."}), 400
+    if len(title) > 200:
+        return jsonify({"error": "Başlık en fazla 200 karakter olabilir."}), 400
+
+    # --- Zorunlu alan: content ---
+    content = data.get('content', '').strip()
+    if not content:
+        return jsonify({"error": "İçerik zorunludur."}), 400
+
+    # --- Zorunlu alan: category ---
+    category = data.get('category', '').strip()
+    if not category:
+        return jsonify({"error": "Kategori zorunludur."}), 400
+    if len(category) > 100:
+        return jsonify({"error": "Kategori en fazla 100 karakter olabilir."}), 400
+
+    # --- Opsiyonel: is_published ---
+    is_published = bool(data.get('is_published', False))
+    published_at = datetime.now(timezone.utc) if is_published else None
+
+    # Slug otomatik üret
+    slug = _generate_slug(title)
+
+    new_post = BlogPost(
+        author_id=current_user_id,
+        title=title,
+        slug=slug,
+        content=content,
+        category=category,
+        is_published=is_published,
+        published_at=published_at,
+    )
+    db.session.add(new_post)
+    db.session.commit()
+
+    return jsonify({
+        "message": "Blog yazısı başarıyla oluşturuldu.",
+        "post": _serialize_post(new_post)
+    }), 201
+
