@@ -207,3 +207,32 @@ def update_blog_post(post_id):
         "post": _serialize_post(post)
     }), 200
 
+
+@blog_bp.route('/posts/<int:post_id>', methods=['DELETE'])
+@jwt_required()
+def delete_blog_post(post_id):
+    """
+    Bir blog yazısını kalıcı olarak siler.
+
+    Yalnızca yazının sahibi PDR uzmanı silebilir.
+    """
+    current_user_id = int(get_jwt_identity())
+
+    # Rol kontrolü
+    error_response = _pdr_required(current_user_id)
+    if error_response:
+        return error_response
+
+    post = BlogPost.query.get(post_id)
+    if not post:
+        return jsonify({"error": "Blog yazısı bulunamadı."}), 404
+
+    # Sahiplik kontrolü
+    if post.author_id != current_user_id:
+        return jsonify({"error": "Bu yazıyı silme yetkiniz yok."}), 403
+
+    db.session.delete(post)
+    db.session.commit()
+
+    return jsonify({"message": "Blog yazısı başarıyla silindi."}), 200
+
