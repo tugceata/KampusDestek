@@ -70,6 +70,51 @@ def _serialize_post(post: BlogPost) -> dict:
 
 # ==================== ENDPOINT'LER ====================
 
+@blog_bp.route('/posts', methods=['GET'])
+@jwt_required()
+def list_blog_posts():
+    """
+    Yayınlanmış blog yazılarını listeler.
+
+    Herkes (öğrenci dahil) erişebilir — yalnızca is_published=True olanlar döner.
+    Opsiyonel query param:
+      - category: kategori adına göre filtrele (string, büyük/küçük harf duyarsız)
+      - page: sayfa numarası (varsayılan 1)
+      - per_page: sayfa başına kayıt (varsayılan 10, max 50)
+    """
+    category_filter = request.args.get('category', type=str)
+    page = request.args.get('page', 1, type=int)
+    per_page = min(request.args.get('per_page', 10, type=int), 50)
+
+    query = BlogPost.query.filter_by(is_published=True)
+
+    if category_filter:
+        query = query.filter(BlogPost.category.ilike(category_filter))
+
+    query = query.order_by(BlogPost.published_at.desc())
+    paginated = query.paginate(page=page, per_page=per_page, error_out=False)
+
+    items = []
+    for post in paginated.items:
+        items.append({
+            "id": post.id,
+            "title": post.title,
+            "slug": post.slug,
+            "category": post.category,
+            "author_label": "PDR Uzmanı",
+            "is_published": post.is_published,
+            "published_at": post.published_at.isoformat() if post.published_at else None,
+        })
+
+    return jsonify({
+        "items": items,
+        "total": paginated.total,
+        "pages": paginated.pages,
+        "current_page": paginated.page,
+        "per_page": paginated.per_page,
+    }), 200
+
+
 @blog_bp.route('/posts', methods=['POST'])
 @jwt_required()
 def create_blog_post():
