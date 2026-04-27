@@ -1,0 +1,31 @@
+# Sanal ortam
+venv/
+.venv/
+env/
+
+# Gecici dosyalar
+commit_msg.txt
+
+# Ortam değişkenleri (şifreler burada!)
+.env
+.env.*
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# PyCharm / VSCode
+.idea/
+.vscode/
+
+# Flask / migrations geçici dosyalar
+instance/
+*.db
+*.sqlite3
+
+# OS
+.DS_Store
+Thumbs.db

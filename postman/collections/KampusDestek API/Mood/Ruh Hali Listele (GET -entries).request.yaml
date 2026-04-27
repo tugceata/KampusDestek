@@ -1,0 +1,8 @@
+$kind: http-request
+name: Ruh Hali Listele (GET /entries)
+url: "{{base_url}}/api/mood/entries"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+examples: ./.resources/Ruh Hali Listele (GET -entries).resources/examples
+order: 2000

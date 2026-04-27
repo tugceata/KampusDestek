@@ -1,0 +1,5 @@
+$kind: collection
+description: KampusDestek Backend — Auth + Mood Endpoint'leri
+variables:
+  base_url: http://localhost:5000
+  token: ""

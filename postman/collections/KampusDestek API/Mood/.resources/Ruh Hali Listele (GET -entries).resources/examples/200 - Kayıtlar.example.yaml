@@ -1,0 +1,24 @@
+$kind: http-example
+request:
+  url: "{{base_url}}/api/mood/entries"
+  method: GET
+  headers:
+    Authorization: Bearer {{token}}
+response:
+  statusCode: 200
+  statusText: OK
+  body:
+    type: text
+    content: |-
+      {
+        "entries": [
+          {
+            "id": 1,
+            "score": 4,
+            "note": "Bugün oldukça iyiyim.",
+            "date": "2026-03-17",
+            "created_at": "2026-03-17T21:31:00+00:00"
+          }
+        ]
+      }
+order: 1000
