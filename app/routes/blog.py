@@ -115,6 +115,38 @@ def list_blog_posts():
     }), 200
 
 
+@blog_bp.route('/posts/<int:post_id>', methods=['GET'])
+@jwt_required()
+def get_blog_post(post_id):
+    """
+    Tek bir blog yazısının tam içeriğini döndürür.
+
+    - Yayınlanmış yazılar herkes tarafından görülebilir.
+    - Taslak (is_published=False) yazılar yalnızca yazarı tarafından görülebilir.
+    """
+    current_user_id = int(get_jwt_identity())
+
+    post = BlogPost.query.get(post_id)
+    if not post:
+        return jsonify({"error": "Blog yazısı bulunamadı."}), 404
+
+    # Taslaksa yalnızca yazar görebilir
+    if not post.is_published and post.author_id != current_user_id:
+        return jsonify({"error": "Bu yazıya erişim yetkiniz yok."}), 403
+
+    return jsonify({
+        "id": post.id,
+        "title": post.title,
+        "slug": post.slug,
+        "content": post.content,
+        "category": post.category,
+        "author_label": "PDR Uzmanı",
+        "is_published": post.is_published,
+        "published_at": post.published_at.isoformat() if post.published_at else None,
+        "created_at": post.created_at.isoformat() if post.created_at else None,
+    }), 200
+
+
 @blog_bp.route('/posts', methods=['POST'])
 @jwt_required()
 def create_blog_post():
