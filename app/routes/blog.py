@@ -134,3 +134,76 @@ def create_blog_post():
         "post": _serialize_post(new_post)
     }), 201
 
+
+@blog_bp.route('/posts/<int:post_id>', methods=['PUT'])
+@jwt_required()
+def update_blog_post(post_id):
+    """
+    Mevcut bir blog yazısını düzenler.
+
+    Yalnızca yazının sahibi PDR uzmanı düzenleyebilir.
+    Güncelleme alanları: title, content, category, is_published
+    Başlık değişirse slug yeniden oluşturulur.
+    """
+    current_user_id = int(get_jwt_identity())
+
+    # Rol kontrolü
+    error_response = _pdr_required(current_user_id)
+    if error_response:
+        return error_response
+
+    post = BlogPost.query.get(post_id)
+    if not post:
+        return jsonify({"error": "Blog yazısı bulunamadı."}), 404
+
+    # Sahiplik kontrolü: yalnızca kendi yazısını düzenleyebilir
+    if post.author_id != current_user_id:
+        return jsonify({"error": "Bu yazıyı düzenleme yetkiniz yok."}), 403
+
+    data = request.get_json() or {}
+
+    # --- title ---
+    if 'title' in data:
+        title = data['title'].strip()
+        if not title:
+            return jsonify({"error": "Başlık boş olamaz."}), 400
+        if len(title) > 200:
+            return jsonify({"error": "Başlık en fazla 200 karakter olabilir."}), 400
+        # Başlık değişmişse slug yenile
+        if title != post.title:
+            post.slug = _generate_slug(title)
+        post.title = title
+
+    # --- content ---
+    if 'content' in data:
+        content = data['content'].strip()
+        if not content:
+            return jsonify({"error": "İçerik boş olamaz."}), 400
+        post.content = content
+
+    # --- category ---
+    if 'category' in data:
+        category = data['category'].strip()
+        if not category:
+            return jsonify({"error": "Kategori boş olamaz."}), 400
+        if len(category) > 100:
+            return jsonify({"error": "Kategori en fazla 100 karakter olabilir."}), 400
+        post.category = category
+
+    # --- is_published (yayınla / taslağa çek) ---
+    if 'is_published' in data:
+        will_publish = bool(data['is_published'])
+        if will_publish and not post.is_published:
+            # Yeni yayınlanıyorsa published_at ayarla
+            post.published_at = datetime.now(timezone.utc)
+        elif not will_publish:
+            post.published_at = None
+        post.is_published = will_publish
+
+    db.session.commit()
+
+    return jsonify({
+        "message": "Blog yazısı başarıyla güncellendi.",
+        "post": _serialize_post(post)
+    }), 200
+
