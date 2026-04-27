@@ -291,6 +291,9 @@ def report_post(post_id):
     if not post:
         return jsonify({"error": "Post bulunamadı"}), 404
 
+    if post.user_id == current_user_id:
+        return jsonify({"error": "Kendi gönderinizi şikayet edemezsiniz."}), 400
+
     # Zaten gizlenmiş postları da şikayet etmek mantıklı değil, ama izin veriyoruz
     # (admin görsün diye kayıt düşülsün)
 
