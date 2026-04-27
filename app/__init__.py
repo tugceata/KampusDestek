@@ -26,11 +26,13 @@ def create_app():
     from app.routes.user import user_bp
     from app.routes.forum import forum_bp
     from app.routes.blog import blog_bp
+    from app.routes.motivation import motivation_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(mood_bp, url_prefix="/api/mood")
     app.register_blueprint(user_bp, url_prefix="/api/users")
     app.register_blueprint(forum_bp, url_prefix="/api/forum")
     app.register_blueprint(blog_bp, url_prefix="/api/blog")
+    app.register_blueprint(motivation_bp, url_prefix="/api/motivation")
 
     return app
