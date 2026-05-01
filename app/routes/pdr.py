@@ -68,9 +68,31 @@ def get_pdr_stats():
     # Eğer kategori varsa enum değerini al, yoksa bilgi mesajı dön
     top_category_name = top_category[0].value if top_category else "Henüz veri yok"
 
+    # 5. Haftalık post sayısı trendi (Son 7 günde gün gün atılan post sayısı)
+    recent_posts = ForumPost.query.filter(ForumPost.created_at >= seven_days_ago).all()
+    
+    # Önce son 7 günün tarihlerini (örneğin 2026-05-01) sırayla bir listeye (sözlüğe) ekliyoruz.
+    # Hepsine başlangıçta 0 değerini veriyoruz. Birazdan atılan postları bularak bu günlerin üzerine ekleyeceğiz.
+    weekly_trend = {}
+    for i in range(7):
+        day_str = (now - timedelta(days=i)).date().strftime('%Y-%m-%d')
+        weekly_trend[day_str] = 0
+        
+    # Gelen postların tarihlerine göre sayacı artır
+    for post in recent_posts:
+        if post.created_at:
+            day_str = post.created_at.date().strftime('%Y-%m-%d')
+            if day_str in weekly_trend:
+                weekly_trend[day_str] += 1
+
+    # 6. Aktif 7+ gün olumsuz mood uyarı sayısı (Çözülmemiş kriz uyarıları)
+    active_alerts = CrisisAlert.query.filter_by(resolved=False).count()
+
     return jsonify({
         "total_students": total_students,
         "active_users_last_7_days": active_users,
         "mood_distribution_percent": mood_distribution,
-        "top_forum_category": top_category_name
+        "top_forum_category": top_category_name,
+        "weekly_post_trend": weekly_trend,
+        "active_crisis_alerts": active_alerts
     }), 200
