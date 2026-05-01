@@ -38,4 +38,7 @@ def create_app():
     from app.routes.pdr import pdr_bp
     app.register_blueprint(pdr_bp, url_prefix="/api/pdr")
 
+    from app.routes.admin import admin_bp
+    app.register_blueprint(admin_bp, url_prefix="/api/admin")
+
     return app
