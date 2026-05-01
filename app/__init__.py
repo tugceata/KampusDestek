@@ -34,5 +34,8 @@ def create_app():
     app.register_blueprint(forum_bp, url_prefix="/api/forum")
     app.register_blueprint(blog_bp, url_prefix="/api/blog")
     app.register_blueprint(motivation_bp, url_prefix="/api/motivation")
+    
+    from app.routes.pdr import pdr_bp
+    app.register_blueprint(pdr_bp, url_prefix="/api/pdr")
 
     return app
