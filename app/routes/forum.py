@@ -37,11 +37,11 @@ def get_posts():
     if search:
         query = query.filter(ForumPost.content.ilike(f"%{search}%"))
 
-    # Sıralama
+    # Sıralama: Önce PDR duyuruları (is_pdr_announcement=True), sonra popülerlik/tarih
     if sort == 'popular':
-        query = query.order_by(ForumPost.upvote_count.desc(), ForumPost.created_at.desc())
+        query = query.order_by(ForumPost.is_pdr_announcement.desc(), ForumPost.upvote_count.desc(), ForumPost.created_at.desc())
     else:
-        query = query.order_by(ForumPost.created_at.desc())
+        query = query.order_by(ForumPost.is_pdr_announcement.desc(), ForumPost.created_at.desc())
 
     # Sayfalama
     paginated_posts = query.paginate(page=page, per_page=per_page, error_out=False)
@@ -54,8 +54,11 @@ def get_posts():
     # Tüm sonuçları formatla
     results = []
     for post in posts:
-        # Anonimlik için kullanıcının bölümünü al
-        author_department = post.user.department if post.user and post.user.department else "Bilinmiyor"
+        # Anonimlik için kullanıcının bölümünü al. Eğer duyuruysa PDR Uzmanı göster.
+        if post.is_pdr_announcement:
+            author_department = "PDR Uzmanı"
+        else:
+            author_department = post.user.department if post.user and post.user.department else "Bilinmiyor"
 
         results.append({
             "id": post.id,
@@ -65,7 +68,8 @@ def get_posts():
             "upvote_count": post.upvote_count,
             "comment_count": post.comment_count,
             "created_at": post.created_at.isoformat() if post.created_at else None,
-            "is_upvoted_by_user": post.id in upvoted_post_ids
+            "is_upvoted_by_user": post.id in upvoted_post_ids,
+            "is_pdr_announcement": post.is_pdr_announcement
         })
         
     return jsonify({
@@ -206,7 +210,10 @@ def get_post_detail(post_id):
         return jsonify({"error": "Gönderi bulunamadı"}), 404
         
     # Post sahibinin detayları
-    author_department = post.user.department if post.user and post.user.department else "Bilinmiyor"
+    if post.is_pdr_announcement:
+        author_department = "PDR Uzmanı"
+    else:
+        author_department = post.user.department if post.user and post.user.department else "Bilinmiyor"
     
     # Kullanıcının postu upvote edip etmediği
     user_vote = ForumVote.query.filter_by(post_id=post.id, user_id=current_user_id).first()
@@ -235,6 +242,7 @@ def get_post_detail(post_id):
         "comment_count": post.comment_count,
         "created_at": post.created_at.isoformat() if post.created_at else None,
         "is_upvoted_by_user": is_upvoted,
+        "is_pdr_announcement": post.is_pdr_announcement,
         "comments": comments_data
     }), 200
 
