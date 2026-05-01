@@ -1,6 +1,8 @@
 """
 KampusDestek - Admin / Yönetim İşlemleri
-Admin rolündeki kullanıcıların şikayet edilen içerikleri görüntülemesi ve yönetmesi için 
+=========================================
+Admin rolündeki kullanıcıların şikayet edilen
+içerikleri görüntülemesi ve yönetmesi için kullanılır.
 """
 
 from flask import Blueprint, jsonify
@@ -23,6 +25,8 @@ def _admin_required(current_user_id: int):
 def get_reports():
     """
     Şikayet edilerek otomatik gizlenmiş tüm forum gönderilerini listeler.
+    Her gönderi için toplam şikayet sayısını ve hangi sebeplerden (kategori)
+    şikayet edildiğini ekrana getirir.
     """
     current_user_id = int(get_jwt_identity())
     
@@ -37,6 +41,16 @@ def get_reports():
     results = []
     
     for post in hidden_posts:
+        # Bu post için yapılmış tüm şikayetleri veritabanından çek
+        reports = Report.query.filter_by(post_id=post.id).all()
+        
+        # Hangi kategoriden (spam, küfür vb.) kaç kere şikayet edildiğini sayalım
+        report_categories = []
+        for r in reports:
+            # Örneğin "kufur", "spam" gibi değerleri listeye ekliyoruz
+            if r.category:
+                report_categories.append(r.category.value)
+        
         # Gönderiyi oluşturan kişinin sadece bölümü (şimdilik anonim kalmalı)
         author_department = post.user.department if post.user and post.user.department else "Bilinmiyor"
         
@@ -44,7 +58,9 @@ def get_reports():
             "post_id": post.id,
             "post_content": post.content,
             "author_department": author_department,
-            "post_created_at": post.created_at.isoformat() if post.created_at else None
+            "post_created_at": post.created_at.isoformat() if post.created_at else None,
+            "total_reports": len(reports),
+            "report_categories": report_categories # Şikayet sebepleri listesi
         })
         
     return jsonify({
