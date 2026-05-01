@@ -137,7 +137,15 @@ def create_post():
     
     category_str = data.get('category')
     content = data.get('content')
+    is_pdr_announcement = bool(data.get('is_pdr_announcement', False))
     
+    author = User.query.get(current_user_id)
+    
+    # Duyuru Kontrolü
+    if is_pdr_announcement:
+        if not author or author.role not in (UserRole.pdr_uzmani, UserRole.admin):
+            return jsonify({"error": "Sadece PDR uzmanları duyuru oluşturabilir"}), 403
+            
     # Kategori Doğrulama
     if not category_str:
         return jsonify({"error": "Kategori zorunludur"}), 400
@@ -158,14 +166,18 @@ def create_post():
     new_post = ForumPost(
         user_id=current_user_id,
         category=category_enum,
-        content=content.strip()
+        content=content.strip(),
+        is_pdr_announcement=is_pdr_announcement
     )
     
     db.session.add(new_post)
     db.session.commit()
     
-    author = User.query.get(current_user_id)
-    author_department = author.department if author and author.department else "Bilinmiyor"
+    # Eğer PDR duyurusuysa yazar bölümü "PDR Uzmanı" olarak görünür
+    if new_post.is_pdr_announcement:
+        author_department = "PDR Uzmanı"
+    else:
+        author_department = author.department if author and author.department else "Bilinmiyor"
     
     return jsonify({
         "message": "Gönderi başarıyla oluşturuldu",
@@ -176,7 +188,8 @@ def create_post():
             "content": new_post.content,
             "upvote_count": new_post.upvote_count,
             "comment_count": new_post.comment_count,
-            "created_at": new_post.created_at.isoformat()
+            "created_at": new_post.created_at.isoformat(),
+            "is_pdr_announcement": new_post.is_pdr_announcement
         }
     }), 201
 
@@ -293,7 +306,6 @@ def report_post(post_id):
 
     if post.user_id == current_user_id:
         return jsonify({"error": "Kendi gönderinizi şikayet edemezsiniz."}), 400
-
 
 
     # Kategori doğrulama
