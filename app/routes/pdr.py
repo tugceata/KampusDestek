@@ -49,7 +49,28 @@ def get_pdr_stats():
     active_users = db.session.query(func.count(func.distinct(MoodEntry.user_id)))\
         .filter(MoodEntry.entry_date >= seven_days_ago_date).scalar() or 0
 
+    # 3. Genel mood dağılımı (1-5 arası yüzdelik)
+    mood_counts = db.session.query(MoodEntry.mood_value, func.count(MoodEntry.id))\
+        .group_by(MoodEntry.mood_value).all()
+    
+    total_moods = sum(count for _, count in mood_counts)
+    mood_distribution = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+    
+    if total_moods > 0:
+        for val, count in mood_counts:
+            # Yüzdeyi hesapla ve tek ondalık basamağa yuvarla
+            mood_distribution[val] = round((count / total_moods) * 100, 1)
+
+    # 4. En çok kullanılan forum kategorisi
+    top_category = db.session.query(ForumPost.category, func.count(ForumPost.id))\
+        .group_by(ForumPost.category).order_by(func.count(ForumPost.id).desc()).first()
+    
+    # Eğer kategori varsa enum değerini al, yoksa bilgi mesajı dön
+    top_category_name = top_category[0].value if top_category else "Henüz veri yok"
+
     return jsonify({
         "total_students": total_students,
-        "active_users_last_7_days": active_users
+        "active_users_last_7_days": active_users,
+        "mood_distribution_percent": mood_distribution,
+        "top_forum_category": top_category_name
     }), 200
