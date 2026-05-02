@@ -38,6 +38,7 @@ const studentNavItems = [
 
 const pdrNavItems = [
   { title: "Genel İstatistikler", url: "/pdr-dashboard", icon: PieChart },
+  { title: "Blog Yönetimi", url: "/pdr-dashboard/blog", icon: BookOpen }, 
   { title: "Kriz Uyarı Merkezi", url: "/pdr-dashboard/alerts", icon: AlertTriangle },
 ];
 

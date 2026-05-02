@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 // -- Sayfalar --
+import PdrBlogManager from "./pages/dashboard/PdrBlogManager";
+import PdrAlerts from "./pages/dashboard/PdrAlerts";
 import PdrDashboard from "./pages/dashboard/PdrDashboard";
 import Index from "./pages/Index";
 import LoginPage from "./pages/LoginPage";
@@ -38,7 +40,7 @@ const App = () => (
           <Route path="/giris" element={<LoginPage />} />
           <Route path="/kayit" element={<RegisterPage />} />
 
-          {/* 🎓 SADECE ÖĞRENCİLERE ÖZEL SAYFALAR */}
+          {/*  SADECE ÖĞRENCİLERE ÖZEL SAYFALAR */}
           <Route element={<ProtectedRoute allowedRoles={["ogrenci"]} />}>
             <Route path="/dashboard" element={<DashboardLayout />}>
               <Route index element={<DashboardHome />} />
@@ -52,10 +54,10 @@ const App = () => (
 
           {/*  SADECE PDR UZMANI VE ADMİN'E ÖZEL SAYFALAR */}
           <Route element={<ProtectedRoute allowedRoles={["pdr_uzmani", "admin"]} />}>
-            {/* DashboardLayout'u tekrar kullanıyoruz çünkü Sidebar'ımız artık akıllı, PDR'yi tanıyacak */}
             <Route path="/pdr-dashboard" element={<DashboardLayout />}>
-            <Route index element={<PdrDashboard />} />
-              
+              <Route index element={<PdrDashboard />} />
+              <Route path="blog" element={<PdrBlogManager />} />
+              <Route path="alerts" element={<PdrAlerts />} />
             </Route>
           </Route>
 
