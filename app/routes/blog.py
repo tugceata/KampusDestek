@@ -95,13 +95,16 @@ def list_blog_posts():
     # PDR Uzmanı veya Admin ise kendi taslaklarını da görebilsin
     if user_role in (UserRole.pdr_uzmani.value, UserRole.admin.value, "pdr_uzmani", "admin"):
         query = BlogPost.query.filter(
-            db.or_(
-                BlogPost.is_published == True,
-                BlogPost.author_id == current_user_id
+            db.and_(
+                BlogPost.is_deleted == False,
+                db.or_(
+                    BlogPost.is_published == True,
+                    BlogPost.author_id == current_user_id
+                )
             )
         )
     else:
-        query = BlogPost.query.filter_by(is_published=True)
+        query = BlogPost.query.filter_by(is_published=True, is_deleted=False)
 
     if category_filter:
         query = query.filter(BlogPost.category.ilike(category_filter))
@@ -142,7 +145,7 @@ def get_blog_post(post_id):
     current_user_id = int(get_jwt_identity())
 
     post = BlogPost.query.get(post_id)
-    if not post:
+    if not post or post.is_deleted:
         return jsonify({"error": "Blog yazısı bulunamadı."}), 404
 
     # Taslaksa yalnızca yazar görebilir
@@ -245,7 +248,7 @@ def update_blog_post(post_id):
         return error_response
 
     post = BlogPost.query.get(post_id)
-    if not post:
+    if not post or post.is_deleted:
         return jsonify({"error": "Blog yazısı bulunamadı."}), 404
 
     # Sahiplik kontrolü: yalnızca kendi yazısını düzenleyebilir
@@ -316,14 +319,14 @@ def delete_blog_post(post_id):
         return error_response
 
     post = BlogPost.query.get(post_id)
-    if not post:
+    if not post or post.is_deleted:
         return jsonify({"error": "Blog yazısı bulunamadı."}), 404
 
     # Sahiplik kontrolü
     if post.author_id != current_user_id:
         return jsonify({"error": "Bu yazıyı silme yetkiniz yok."}), 403
 
-    db.session.delete(post)
+    post.is_deleted = True
     db.session.commit()
 
     return jsonify({"message": "Blog yazısı başarıyla silindi."}), 200

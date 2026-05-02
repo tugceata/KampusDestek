@@ -1,6 +1,6 @@
 """
 KampusDestek - Veritabanı Modelleri
-===================================
+
 SQLAlchemy ORM ile tanımlanmış tüm tablolar.
 """
 
@@ -11,7 +11,7 @@ import enum
 db = SQLAlchemy()
 
 
-# ==================== ENUM TİPLERİ ====================
+#  ENUM TİPLERİ 
 
 class UserRole(enum.Enum):
     ogrenci = "ogrenci"
@@ -40,7 +40,7 @@ class IdentityRequestStatus(enum.Enum):
     rejected = "rejected"
 
 
-# ==================== KİMLİK DOĞRULAMA ====================
+#  KİMLİK DOĞRULAMA 
 
 class AuthUser(db.Model):
     """Giriş bilgileri tablosu."""
@@ -59,7 +59,7 @@ class AuthUser(db.Model):
         return f"<AuthUser {self.email}>"
 
 
-# ==================== KULLANICI ====================
+#  KULLANICI 
 
 class User(db.Model):
     """Kullanıcı profil tablosu. Rol, bölüm ve sınıf bilgileri."""
@@ -88,7 +88,7 @@ class User(db.Model):
         return f"<User {self.id} role={self.role.value}>"
 
 
-# ==================== ANONİM PROFİL ====================
+#  ANONİM PROFİL 
 
 class AnonymousProfile(db.Model):
     """Anonim profil bilgileri. Kimlik gizliliği için ayrı tablo."""
@@ -103,7 +103,7 @@ class AnonymousProfile(db.Model):
         return f"<AnonymousProfile {self.anonymous_name}>"
 
 
-# ==================== MOOD TRACKER ====================
+#  MOOD TRACKER 
 
 class MoodEntry(db.Model):
     """Günlük ruh hali kayıtları. Günde bir kayıt."""
@@ -127,7 +127,7 @@ class MoodEntry(db.Model):
         return f"<MoodEntry user={self.user_id} date={self.entry_date} mood={self.mood_value}>"
 
 
-# ==================== KRİZ UYARILARI ====================
+#  KRİZ UYARILARI 
 
 class CrisisAlert(db.Model):
     """7+ gün olumsuz mood tespit edildiğinde oluşturulan uyarı kaydı."""
@@ -142,7 +142,7 @@ class CrisisAlert(db.Model):
         return f"<CrisisAlert user={self.user_id} resolved={self.resolved}>"
 
 
-# ==================== FORUM ====================
+#  FORUM 
 
 class ForumPost(db.Model):
     """Forum paylaşımları."""
@@ -198,7 +198,7 @@ class ForumVote(db.Model):
         return f"<ForumVote post={self.post_id} user={self.user_id}>"
 
 
-# ==================== ŞİKAYETLER ====================
+#  ŞİKAYETLER 
 
 class Report(db.Model):
     """İçerik şikayetleri. 3+ şikayette içerik otomatik gizlenir."""
@@ -218,7 +218,7 @@ class Report(db.Model):
         return f"<Report post={self.post_id} cat={self.category.value}>"
 
 
-# ==================== BLOG ====================
+#  BLOG 
 
 class BlogPost(db.Model):
     """PDR uzmanları tarafından oluşturulan blog yazıları."""
@@ -231,6 +231,7 @@ class BlogPost(db.Model):
     content = db.Column(db.Text, nullable=False)
     category = db.Column(db.String(100), nullable=False)
     is_published = db.Column(db.Boolean, default=False)
+    is_deleted = db.Column(db.Boolean, default=False)
     published_at = db.Column(db.DateTime(timezone=True))
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
@@ -238,7 +239,7 @@ class BlogPost(db.Model):
         return f"<BlogPost {self.title[:30]}>"
 
 
-# ==================== MOTIVASYON ====================
+#  MOTIVASYON 
 
 class MotivationMessage(db.Model):
     """Günlük motivasyon mesajları. 30 mesaj döngüsel olarak gösterilir."""
@@ -253,7 +254,7 @@ class MotivationMessage(db.Model):
         return f"<MotivationMessage {self.sort_order}>"
 
 
-# ==================== UYARILAR ====================
+#  UYARILAR 
 
 class Warning(db.Model):
     """Admin tarafından kullanıcılara verilen uyarılar."""
@@ -269,7 +270,7 @@ class Warning(db.Model):
         return f"<Warning user={self.user_id} by={self.admin_id}>"
 
 
-# ==================== KİMLİK TALEBİ ====================
+#  KİMLİK TALEBİ 
 
 class IdentityRequest(db.Model):
     """PDR uzmanlarının öğrencilerin kimlik bilgilerini talep etmesi."""
@@ -293,7 +294,7 @@ class IdentityRequest(db.Model):
         return f"<IdentityRequest {self.id} status={self.status.value}>"
 
 
-# ==================== BAŞLANGIÇ VERİLERİ ====================
+#  BAŞLANGIÇ VERİLERİ 
 
 def seed_motivation_messages():
     """30 motivasyon mesajını veritabanına yükler (ilk kurulumda çalıştırılır)."""
