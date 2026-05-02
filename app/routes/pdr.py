@@ -142,3 +142,46 @@ def create_identity_request():
     db.session.commit()
 
     return jsonify({"message": "Kimlik talebiniz admin onayına sunuldu."}), 201
+
+
+@pdr_bp.route('/identity-requests', methods=['GET'])
+@jwt_required()
+def get_pdr_identity_requests():
+    """
+    PDR uzmanının oluşturduğu kimlik taleplerinin durumunu listeler.
+    Eğer talep onaylandıysa (approved), öğrencinin kimlik bilgileri de döndürülür.
+    """
+    current_user_id = int(get_jwt_identity())
+    
+    error_response = _pdr_required(current_user_id)
+    if error_response:
+        return error_response
+
+    requests = IdentityRequest.query.filter_by(pdr_id=current_user_id).order_by(IdentityRequest.created_at.desc()).all()
+    
+    results = []
+    for req in requests:
+        req_data = {
+            "id": req.id,
+            "post_id": req.post_id,
+            "reason": req.reason,
+            "status": req.status.value,
+            "created_at": req.created_at.isoformat() if req.created_at else None,
+            "reviewed_at": req.reviewed_at.isoformat() if req.reviewed_at else None
+        }
+
+        # Eğer onaylanmışsa, öğrencinin bilgilerini ekle
+        if req.status == IdentityRequestStatus.approved:
+            post = req.post
+            if post and post.user:
+                student = post.user
+                req_data["student_info"] = {
+                    "email": student.auth.email if student.auth else "Bilinmiyor",
+                    "department": student.department or "Bilinmiyor",
+                    "grade": student.grade,
+                    "anonymous_name": student.anonymous_profile.anonymous_name if student.anonymous_profile else "Bilinmiyor"
+                }
+
+        results.append(req_data)
+
+    return jsonify({"identity_requests": results}), 200
