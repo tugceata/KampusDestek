@@ -34,6 +34,12 @@ class ForumCategory(enum.Enum):
     iliskiler = "iliskiler"
 
 
+class IdentityRequestStatus(enum.Enum):
+    pending = "pending"
+    approved = "approved"
+    rejected = "rejected"
+
+
 # ==================== KİMLİK DOĞRULAMA ====================
 
 class AuthUser(db.Model):
@@ -261,6 +267,30 @@ class Warning(db.Model):
 
     def __repr__(self):
         return f"<Warning user={self.user_id} by={self.admin_id}>"
+
+
+# ==================== KİMLİK TALEBİ ====================
+
+class IdentityRequest(db.Model):
+    """PDR uzmanlarının öğrencilerin kimlik bilgilerini talep etmesi."""
+    __tablename__ = "identity_requests"
+
+    id = db.Column(db.Integer, primary_key=True)
+    pdr_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="CASCADE"), nullable=False)
+    reason = db.Column(db.String(500), nullable=False)
+    status = db.Column(db.Enum(IdentityRequestStatus), nullable=False, default=IdentityRequestStatus.pending)
+    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    reviewed_at = db.Column(db.DateTime(timezone=True))
+    reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
+    # İlişkiler
+    pdr = db.relationship("User", foreign_keys=[pdr_id], backref="identity_requests_made")
+    admin = db.relationship("User", foreign_keys=[reviewed_by])
+    post = db.relationship("ForumPost", backref="identity_requests")
+
+    def __repr__(self):
+        return f"<IdentityRequest {self.id} status={self.status.value}>"
 
 
 # ==================== BAŞLANGIÇ VERİLERİ ====================
