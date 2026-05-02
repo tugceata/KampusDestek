@@ -46,12 +46,13 @@ export default function ForumPage() {
   
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [search, setSearch] = useState("");
+  // SİHİRLİ DOKUNUŞ 1: Sıralama State'i eklendi
+  const [sortBy, setSortBy] = useState("newest");
+  
   const [openAsk, setOpenAsk] = useState(false);
-
   const [newPostCategory, setNewPostCategory] = useState("");
   const [newPostContent, setNewPostContent] = useState("");
 
-  // --- YENİ EKLENEN STATE'LER (Yorum ve Bildir için) ---
   const [commentModalOpen, setCommentModalOpen] = useState(false);
   const [activePostDetails, setActivePostDetails] = useState<any>(null);
   const [newComment, setNewComment] = useState("");
@@ -78,6 +79,10 @@ export default function ForumPage() {
       if (search.trim() !== "") {
         url += `&search=${search}`;
       }
+      
+      if (sortBy === "popular") {
+        url += `&sort=popular`;
+      }
 
       const response = await axios.get(url, config);
       setPosts(response.data.items || []);
@@ -88,12 +93,13 @@ export default function ForumPage() {
     }
   };
 
+
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
       fetchPosts();
     }, 300);
     return () => clearTimeout(delayDebounceFn);
-  }, [selectedCategory, search]);
+  }, [selectedCategory, search, sortBy]);
 
   const handleCreatePost = async () => {
     if (!newPostCategory || !newPostContent.trim()) {
@@ -148,18 +154,16 @@ export default function ForumPage() {
     }
   };
 
-  // --- 1. YORUM İŞLEMLERİ ---
   const openComments = async (postId: number) => {
     setCommentModalOpen(true);
     setIsLoadingComments(true);
-    setActivePostDetails(null); // Önceki veriyi temizle
+    setActivePostDetails(null); 
     setNewComment("");
 
     try {
       const token = localStorage.getItem("token");
       const config = { headers: { Authorization: `Bearer ${token}` } };
       
-      // Post detayını ve yorumlarını çeken backend rotası
       const response = await axios.get(`${apiUrl}/api/forum/posts/${postId}`, config);
       setActivePostDetails(response.data);
     } catch (error: any) {
@@ -184,14 +188,12 @@ export default function ForumPage() {
         config
       );
 
-      // Başarılı olursa yorumu anında listeye ekle
       setActivePostDetails({
         ...activePostDetails,
         comments: [...activePostDetails.comments, response.data.comment]
       });
       setNewComment("");
       
-      // Arka planda ana listedeki yorum sayısını da 1 artır
       setPosts(posts.map(p => p.id === activePostDetails.id ? { ...p, comment_count: p.comment_count + 1 } : p));
       
       toast({ description: "Yorum eklendi!", variant: "default" });
@@ -202,7 +204,6 @@ export default function ForumPage() {
     }
   };
 
-  // --- 2. BİLDİR / ŞİKAYET İŞLEMLERİ ---
   const openReport = (postId: number) => {
     setReportPostId(postId);
     setReportCategory("");
@@ -248,7 +249,6 @@ export default function ForumPage() {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       
-      {/* --- YORUM POP-UP (MODAL) --- */}
       <Dialog open={commentModalOpen} onOpenChange={setCommentModalOpen}>
         <DialogContent className="rounded-2xl p-6 border-primary/50 hover:shadow-lg hover:shadow-primary/20">
           <DialogHeader>
@@ -260,13 +260,11 @@ export default function ForumPage() {
               <div className="flex justify-center py-6"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
             ) : activePostDetails ? (
               <>
-                {/* Ana Gönderiyi Üstte Göster */}
                 <div className="glass-card rounded-2xl p-6 hover:border-primary/50">
                   <p className="text-sm text-foreground mb-2">{activePostDetails.content}</p>
                   <span className="text-xs text-muted-foreground">{activePostDetails.author_department}</span>
                 </div>
                 
-                {/* Yorumlar Listesi */}
                 <div className="space-y-3 mt-4">
                   {activePostDetails.comments.length === 0 ? (
                     <p className="text-center text-sm text-muted-foreground py-4">Henüz yorum yok. İlk yorumu sen yap!</p>
@@ -288,7 +286,6 @@ export default function ForumPage() {
             )}
           </div>
 
-          {/* Yorum Yazma Alanı */}
           <div className="flex items-center gap-2 pt-2 border-t border-border">
             <Input
               placeholder="Yorumunu yaz..."
@@ -305,7 +302,6 @@ export default function ForumPage() {
         </DialogContent>
       </Dialog>
 
-      {/* --- BİLDİR (ŞİKAYET) POP-UP (MODAL) --- */}
       <Dialog open={reportModalOpen} onOpenChange={setReportModalOpen}>
         <DialogContent className="rounded-2xl p-6 border-emergency/50 hover:shadow-lg hover:shadow-emergency/20 max-w-sm">
           <DialogHeader>
@@ -333,7 +329,6 @@ export default function ForumPage() {
         </DialogContent>
       </Dialog>
 
-      {/* --- ANA SAYFA ÜST KISIM (Soru Sor Modal vs.) --- */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-2xl text-primary font-bold text-foreground">Anonim Destek Forumu</h1>
@@ -387,23 +382,35 @@ export default function ForumPage() {
         />
       </div>
       
-      <div className="flex gap-2 flex-wrap">
-        {categories.map((c) => (
-          <button
-            key={c.value}
-            onClick={() => setSelectedCategory(c.value)}
-            className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-              selectedCategory === c.value
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted text-muted-foreground hover:bg-muted/80"
-            }`}
-          >
-            {c.label}
-          </button>
-        ))}
+
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="flex gap-2 flex-wrap">
+          {categories.map((c) => (
+            <button
+              key={c.value}
+              onClick={() => setSelectedCategory(c.value)}
+              className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                selectedCategory === c.value
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-muted-foreground hover:bg-muted/80"
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+
+        <Select value={sortBy} onValueChange={setSortBy}>
+          <SelectTrigger className="w-[115x] text-left rounded-xl border-primary/20 ring-primary/50 hover:ring-primary/75 hover:border-primary/50 bg-background">
+            <SelectValue placeholder="Sıralama" />
+          </SelectTrigger>
+          <SelectContent className="rounded-xl">
+            <SelectItem value="newest">En Yeni</SelectItem>
+            <SelectItem value="popular">En Popüler</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
-      {/* --- POSTLAR LİSTESİ --- */}
       <div className="space-y-4">
         {isLoading ? (
           <div className="flex justify-center py-10">
@@ -448,7 +455,6 @@ export default function ForumPage() {
                     <span className="font-medium text-foreground/80">{post.author_department}</span>
                     <span>{formatTime(post.created_at)}</span>
                     
-                    {/* YORUM BUTONU - Pop-up'ı açar */}
                     <button 
                       onClick={() => openComments(post.id)}
                       className="flex items-center gap-1 hover:text-primary transition-colors"
@@ -456,7 +462,6 @@ export default function ForumPage() {
                       <MessageSquare className="w-3.5 h-3.5" /> {post.comment_count} Yorum
                     </button>
                     
-                    {/* BİLDİR BUTONU - Pop-up'ı açar */}
                     <button 
                       onClick={() => openReport(post.id)}
                       className="flex items-center gap-1 hover:text-emergency transition-colors ml-auto"

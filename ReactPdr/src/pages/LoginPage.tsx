@@ -17,16 +17,15 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const handleLogin = async (e: React.FormEvent) => {
+const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     
-
     if (!email.endsWith("@istanbularel.edu.tr") && !email.endsWith("@arel.edu.tr")) {
       toast({ title: "Hata", description: "Sadece @istanbularel.edu.tr veya @arel.edu.tr uzantılı mail adresleri ile giriş yapabilirsiniz.", variant: "destructive" });
       return;
     }
 
-    setIsLoading(true); // İstek başlarken butonu pasife alıp döndürüyoruz
+    setIsLoading(true);
 
     try {
       const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -36,21 +35,27 @@ export default function LoginPage() {
         password: password
       });
 
-      const { token, role } = response.data;
+      // Backend'den dönen tüm altın değerindeki bilgileri alıyoruz
+      const { token, role, department } = response.data;
 
-      // Tokenlar lclstrg da tutulur
+      // Token ve Rolleri LocalStorage'a Kaydediyoruz
       localStorage.setItem("token", token);
       if (role) localStorage.setItem("userRole", role);
+      if (department) localStorage.setItem("userDepartment", department);
 
-      // Başarı mesajı verip Dashboard'a yönlendirilir.
       toast({ title: "Giriş Başarılı", description: "Hoş geldin!", variant: "default" });
-      navigate("/dashboard");
+
+      // ROL BAZLI YÖNLENDİRME (PDR ve Adminler aynı dashboard'u görecek)
+      if (role === "pdr_uzmani" || role === "admin") {
+        navigate("/pdr-dashboard");
+      } else {
+        // Geri kalan herkes (öğrenciler) normal ana sayfaya
+        navigate("/dashboard");
+      }
 
     } catch (error: any) {
-      // 6. Backend "Şifre yanlış" veya "Böyle biri yok" derse buraya düşüyoruz
       console.error("Giriş hatası:", error);
       
-      // Backend'den gelen özel hata mesajını (örneğin: "Şifre hatalı") yakalayıp ekrana basıyoruz
       const errorMessage = error.response?.data?.error || error.response?.data?.message || "E-posta veya şifre hatalı!";
       
       toast({ 
@@ -59,7 +64,7 @@ export default function LoginPage() {
         variant: "destructive" 
       });
     } finally {
-      setIsLoading(false); // İstek bitince (olumlu veya olumsuz) butonu normale döndür
+      setIsLoading(false);
     }
   };
 

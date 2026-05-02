@@ -3,9 +3,15 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+
+// -- Sayfalar --
+import PdrDashboard from "./pages/dashboard/PdrDashboard";
 import Index from "./pages/Index";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
+import NotFound from "./pages/NotFound";
+
+// -- Öğrenci Sayfaları --
 import DashboardLayout from "./components/dashboard/DashboardLayout";
 import DashboardHome from "./pages/dashboard/DashboardHome";
 import ForumPage from "./pages/dashboard/ForumPage";
@@ -13,7 +19,9 @@ import ContactPage from "./pages/dashboard/ContactPage";
 import BlogPage from "./pages/dashboard/BlogPage";
 import EmergencyPage from "./pages/dashboard/EmergencyPage";
 import ProfilePage from "./pages/dashboard/ProfilePage";
-import NotFound from "./pages/NotFound";
+
+// -- Güvenlik Bileşeni --
+import ProtectedRoute from "./components/ProtectedRoute";
 
 const queryClient = new QueryClient();
 
@@ -24,18 +32,36 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <Routes>
+          
+          {/*  HERKESE AÇIK SAYFALAR */}
           <Route path="/" element={<Index />} />
           <Route path="/giris" element={<LoginPage />} />
           <Route path="/kayit" element={<RegisterPage />} />
-          <Route path="/dashboard" element={<DashboardLayout />}>
-            <Route index element={<DashboardHome />} />
-            <Route path="forum" element={<ForumPage />} />
-            <Route path="blog" element={<BlogPage />} />
-            <Route path="iletisim" element={<ContactPage />} />
-            <Route path="acil-destek" element={<EmergencyPage />} />
-            <Route path="profil" element={<ProfilePage />} />
+
+          {/* 🎓 SADECE ÖĞRENCİLERE ÖZEL SAYFALAR */}
+          <Route element={<ProtectedRoute allowedRoles={["ogrenci"]} />}>
+            <Route path="/dashboard" element={<DashboardLayout />}>
+              <Route index element={<DashboardHome />} />
+              <Route path="forum" element={<ForumPage />} />
+              <Route path="blog" element={<BlogPage />} />
+              <Route path="iletisim" element={<ContactPage />} />
+              <Route path="acil-destek" element={<EmergencyPage />} />
+              <Route path="profil" element={<ProfilePage />} />
+            </Route>
           </Route>
+
+          {/*  SADECE PDR UZMANI VE ADMİN'E ÖZEL SAYFALAR */}
+          <Route element={<ProtectedRoute allowedRoles={["pdr_uzmani", "admin"]} />}>
+            {/* DashboardLayout'u tekrar kullanıyoruz çünkü Sidebar'ımız artık akıllı, PDR'yi tanıyacak */}
+            <Route path="/pdr-dashboard" element={<DashboardLayout />}>
+            <Route index element={<PdrDashboard />} />
+              
+            </Route>
+          </Route>
+
+          {/*  BULUNAMADI SAYFASI */}
           <Route path="*" element={<NotFound />} />
+          
         </Routes>
       </BrowserRouter>
     </TooltipProvider>
