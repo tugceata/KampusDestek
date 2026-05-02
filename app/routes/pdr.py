@@ -1,0 +1,98 @@
+"""
+KampusDestek - PDR İstatistikleri
+=================================
+PDR uzmanlarının öğrencilerin genel durumunu analiz etmesi için
+anonim veriler sunan endpoint'ler. Bireysel veri gösterilmez.
+"""
+
+from flask import Blueprint, jsonify
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from app.models import db, User, UserRole, MoodEntry, ForumPost, CrisisAlert
+from datetime import datetime, timedelta, timezone
+from sqlalchemy import func
+
+pdr_bp = Blueprint('pdr', __name__)
+
+
+def _pdr_required(current_user_id: int):
+    """Kullanıcının PDR uzmanı veya admin olup olmadığını kontrol eder."""
+    user = User.query.get(current_user_id)
+    if not user:
+        return jsonify({"error": "Kullanıcı bulunamadı."}), 403
+    if user.role not in (UserRole.pdr_uzmani, UserRole.admin):
+        return jsonify({"error": "Bu işlem yalnızca PDR uzmanlarına özeldir."}), 403
+    return None
+
+
+@pdr_bp.route('/stats', methods=['GET'])
+@jwt_required()
+def get_pdr_stats():
+    """
+    PDR uzmanları için platformdaki genel eğilimleri ve istatistikleri getirir.
+    Dönen veriler tamamen anonimdir ve toplam sayıları yansıtır.
+    """
+    current_user_id = int(get_jwt_identity())
+    
+    error_response = _pdr_required(current_user_id)
+    if error_response:
+        return error_response
+
+    now = datetime.now(timezone.utc)
+    seven_days_ago = now - timedelta(days=7)
+    seven_days_ago_date = seven_days_ago.date()
+
+    # 1. Toplam kayıtlı öğrenci sayısı
+    total_students = User.query.filter_by(role=UserRole.ogrenci).count()
+
+    # 2. Son 7 gün aktif kullanıcı sayısı (Mood giren veya post atan öğrencileri sayalım)
+    # Basitlik ve hız için son 7 günde mood giren eşsiz öğrenci sayısını alıyoruz
+    active_users = db.session.query(func.count(func.distinct(MoodEntry.user_id)))\
+        .filter(MoodEntry.entry_date >= seven_days_ago_date).scalar() or 0
+
+    # 3. Genel mood dağılımı (1-5 arası yüzdelik)
+    mood_counts = db.session.query(MoodEntry.mood_value, func.count(MoodEntry.id))\
+        .group_by(MoodEntry.mood_value).all()
+    
+    total_moods = sum(count for _, count in mood_counts)
+    mood_distribution = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+    
+    if total_moods > 0:
+        for val, count in mood_counts:
+            # Yüzdeyi hesapla ve tek ondalık basamağa yuvarla
+            mood_distribution[val] = round((count / total_moods) * 100, 1)
+
+    # 4. En çok kullanılan forum kategorisi
+    top_category = db.session.query(ForumPost.category, func.count(ForumPost.id))\
+        .group_by(ForumPost.category).order_by(func.count(ForumPost.id).desc()).first()
+    
+    # Eğer kategori varsa enum değerini al, yoksa bilgi mesajı dön
+    top_category_name = top_category[0].value if top_category else "Henüz veri yok"
+
+    # 5. Haftalık post sayısı trendi (Son 7 günde gün gün atılan post sayısı)
+    recent_posts = ForumPost.query.filter(ForumPost.created_at >= seven_days_ago).all()
+    
+    # Önce son 7 günün tarihlerini (örneğin 2026-05-01) sırayla bir listeye (sözlüğe) ekliyoruz.
+    # Hepsine başlangıçta 0 değerini veriyoruz. Birazdan atılan postları bularak bu günlerin üzerine ekleyeceğiz.
+    weekly_trend = {}
+    for i in range(7):
+        day_str = (now - timedelta(days=i)).date().strftime('%Y-%m-%d')
+        weekly_trend[day_str] = 0
+        
+    # Gelen postların tarihlerine göre sayacı artır
+    for post in recent_posts:
+        if post.created_at:
+            day_str = post.created_at.date().strftime('%Y-%m-%d')
+            if day_str in weekly_trend:
+                weekly_trend[day_str] += 1
+
+    # 6. Aktif 7+ gün olumsuz mood uyarı sayısı (Çözülmemiş kriz uyarıları)
+    active_alerts = CrisisAlert.query.filter_by(resolved=False).count()
+
+    return jsonify({
+        "total_students": total_students,
+        "active_users_last_7_days": active_users,
+        "mood_distribution_percent": mood_distribution,
+        "top_forum_category": top_category_name,
+        "weekly_post_trend": weekly_trend,
+        "active_crisis_alerts": active_alerts
+    }), 200
