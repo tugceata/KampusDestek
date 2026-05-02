@@ -35,7 +35,7 @@ def _generate_slug(title: str) -> str:
     Başlıktan URL dostu benzersiz bir slug üretir.
     Türkçe karakterleri ASCII karşılıklarıyla değiştirir.
     """
-    tr_map = str.maketrans("çğıiöşüÇĞİIÖŞÜ", "cgiiiosuCGIIOSU")
+    tr_map = str.maketrans("çğıiöşüÇĞİIÖŞÜ", "cgiiosuCGIIOSU")
     slug = title.translate(tr_map)
     # Normalize & küçüt
     slug = unicodedata.normalize("NFKD", slug)
