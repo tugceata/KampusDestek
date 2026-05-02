@@ -1,6 +1,6 @@
 """
 KampusDestek - Blog Route'ları
-==============================
+
 PDR uzmanlarına yönelik blog yazısı oluşturma, düzenleme ve silme endpoint'leri.
 Yayınlanan yazılar herkese açık, taslaklar yalnızca yazara görünür.
 """
@@ -15,7 +15,7 @@ import unicodedata
 blog_bp = Blueprint('blog', __name__)
 
 
-# ==================== YARDIMCI FONKSİYONLAR ====================
+#  YARDIMCI FONKSİYONLAR 
 
 def _pdr_required(current_user_id: int):
     """
@@ -25,7 +25,9 @@ def _pdr_required(current_user_id: int):
     user = User.query.get(current_user_id)
     if not user:
         return jsonify({"error": "Kullanıcı bulunamadı."}), 403
-    if user.role not in (UserRole.pdr_uzmani, UserRole.admin):
+        
+    user_role = getattr(user.role, 'value', user.role)
+    if user_role not in (UserRole.pdr_uzmani.value, UserRole.admin.value, "pdr_uzmani", "admin"):
         return jsonify({"error": "Bu işlem yalnızca PDR uzmanları tarafından gerçekleştirilebilir."}), 403
     return None
 
@@ -35,7 +37,7 @@ def _generate_slug(title: str) -> str:
     Başlıktan URL dostu benzersiz bir slug üretir.
     Türkçe karakterleri ASCII karşılıklarıyla değiştirir.
     """
-    tr_map = str.maketrans("çğıiöşüÇĞİIÖŞÜ", "cgiiiosuCGIIOSU")
+    tr_map = str.maketrans("çğıiöşüÇĞİIÖŞÜ", "cgiiosuCGIIOSU")
     slug = title.translate(tr_map)
     # Normalize & küçüt
     slug = unicodedata.normalize("NFKD", slug)
@@ -68,7 +70,7 @@ def _serialize_post(post: BlogPost) -> dict:
     }
 
 
-# ==================== ENDPOINT'LER ====================
+#  ENDPOINT'LER 
 
 @blog_bp.route('/posts', methods=['GET'])
 @jwt_required()
@@ -86,7 +88,20 @@ def list_blog_posts():
     page = request.args.get('page', 1, type=int)
     per_page = min(request.args.get('per_page', 10, type=int), 50)
 
-    query = BlogPost.query.filter_by(is_published=True)
+    current_user_id = int(get_jwt_identity())
+    user = User.query.get(current_user_id)
+    user_role = getattr(user.role, 'value', user.role) if user else None
+
+    # PDR Uzmanı veya Admin ise kendi taslaklarını da görebilsin
+    if user_role in (UserRole.pdr_uzmani.value, UserRole.admin.value, "pdr_uzmani", "admin"):
+        query = BlogPost.query.filter(
+            db.or_(
+                BlogPost.is_published == True,
+                BlogPost.author_id == current_user_id
+            )
+        )
+    else:
+        query = BlogPost.query.filter_by(is_published=True)
 
     if category_filter:
         query = query.filter(BlogPost.category.ilike(category_filter))
