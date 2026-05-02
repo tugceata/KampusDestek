@@ -5,9 +5,10 @@ Admin rolündeki kullanıcıların şikayet edilen
 içerikleri görüntülemesi ve yönetmesi için kullanılır.
 """
 
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.models import db, User, UserRole, ForumPost, Report
+from app.models import db, User, UserRole, ForumPost, Report, IdentityRequest, IdentityRequestStatus
+from datetime import datetime, timezone
 
 admin_bp = Blueprint('admin', __name__)
 
@@ -67,3 +68,72 @@ def get_reports():
         "message": "Şikayet edilen ve gizlenen gönderiler başarıyla listelendi.",
         "hidden_posts": results
     }), 200
+
+
+@admin_bp.route('/identity-requests', methods=['GET'])
+@jwt_required()
+def get_identity_requests():
+    """
+    PDR uzmanları tarafından açılan kimlik taleplerini (pending, approved, rejected) listeler.
+    """
+    current_user_id = int(get_jwt_identity())
+    
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    requests = IdentityRequest.query.order_by(IdentityRequest.created_at.desc()).all()
+    
+    results = []
+    for req in requests:
+        results.append({
+            "id": req.id,
+            "pdr_id": req.pdr_id,
+            "post_id": req.post_id,
+            "reason": req.reason,
+            "status": req.status.value,
+            "created_at": req.created_at.isoformat() if req.created_at else None,
+            "reviewed_at": req.reviewed_at.isoformat() if req.reviewed_at else None,
+            "reviewed_by": req.reviewed_by
+        })
+
+    return jsonify({"identity_requests": results}), 200
+
+
+@admin_bp.route('/identity-requests/<int:request_id>/review', methods=['POST'])
+@jwt_required()
+def review_identity_request(request_id):
+    """
+    Adminin PDR kimlik talebini onaylaması (approved) veya reddetmesi (rejected).
+    """
+    current_user_id = int(get_jwt_identity())
+    
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    data = request.get_json()
+    if not data:
+        return jsonify({"error": "Geçersiz veri."}), 400
+
+    action = data.get('action') # 'approve' veya 'reject'
+    if action not in ['approve', 'reject']:
+        return jsonify({"error": "Geçerli bir işlem (approve/reject) belirtilmeli."}), 400
+
+    req = IdentityRequest.query.get(request_id)
+    if not req:
+        return jsonify({"error": "Talep bulunamadı."}), 404
+
+    if req.status != IdentityRequestStatus.pending:
+        return jsonify({"error": "Bu talep zaten değerlendirilmiş."}), 400
+
+    req.status = IdentityRequestStatus.approved if action == 'approve' else IdentityRequestStatus.rejected
+    req.reviewed_at = datetime.now(timezone.utc)
+    req.reviewed_by = current_user_id
+
+    db.session.commit()
+
+    if req.status == IdentityRequestStatus.approved:
+        return jsonify({"message": "Talep onaylandı, öğrenci kimliği PDR'ye açıldı."}), 200
+    else:
+        return jsonify({"message": "Talep reddedildi."}), 200
