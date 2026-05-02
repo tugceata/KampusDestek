@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, MessageSquare, TrendingUp, Droplets, Moon, Users, GraduationCap, TreePine, Loader2, AlertCircle, X } from "lucide-react";
+import { 
+  BookOpen, MessageSquare, TrendingUp, Droplets, Moon, 
+  Users, GraduationCap, TreePine, Loader2, AlertCircle, 
+  X, Quote, Sparkles 
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
@@ -23,11 +27,6 @@ const habits = [
   { icon: GraduationCap, label: "Ders", done: false },
   { icon: TreePine, label: "Dışarı", done: false },
 ];
-
-const dailyQuote = {
-  text: "Bugün zor gelebilir, ama yarın bugünün gücüyle başlayacaksın.",
-  author: "Anonim",
-};
 
 const quickActions = [
   { label: "Blog Oku", icon: BookOpen, url: "/dashboard/blog", variant: "outline" as const },
@@ -60,12 +59,10 @@ export default function DashboardHome() {
 
     if (savedHabits) {
       const parsed = JSON.parse(savedHabits);
-      // Eğer tarih bugünse kaldığı yerden devam et
       if (parsed.date === today) {
         return parsed.states;
       }
     }
-    // Gece 12'yi geçmişse veya hiç veri yoksa sıfırla
     return habits.map(() => false);
   });
   
@@ -74,12 +71,15 @@ export default function DashboardHome() {
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true); 
 
-  // 2. PDR UYARISI İÇİN YENİ STATE (Ekranda devasa banner göstermek için)
+  // PDR UYARISI
   const [moodAlertData, setMoodAlertData] = useState<any>(null);
+
+  // MOTİVASYON STATE'İ
+  const [motivation, setMotivation] = useState<{ message: string; sort_order: number } | null>(null);
   
   const { toast } = useToast();
 
-  // ALIŞKANLIKLARI OTOMATİK KAYDET (Her değişimde)
+  // ALIŞKANLIKLARI OTOMATİK KAYDET
   useEffect(() => {
     const today = getTodayStr();
     localStorage.setItem(
@@ -89,7 +89,7 @@ export default function DashboardHome() {
   }, [habitState]);
 
   useEffect(() => {
-    const fetchMoodData = async () => {
+    const fetchDashboardData = async () => {
       try {
         const token = localStorage.getItem("token");
         if (!token) {
@@ -99,11 +99,16 @@ export default function DashboardHome() {
 
         const config = { headers: { Authorization: `Bearer ${token}` } };
 
-        const [weeklyRes, alertRes] = await Promise.all([
+        // Motivasyon API'si çökerse ana sayfa patlamasın diye catch ekledik
+        const motivationPromise = axios.get(`${apiUrl}/api/motivation/today`, config).catch(() => null);
+
+        const [weeklyRes, alertRes, motivationRes] = await Promise.all([
           axios.get(`${apiUrl}/api/mood/weekly`, config),
-          axios.get(`${apiUrl}/api/mood/alert`, config)
+          axios.get(`${apiUrl}/api/mood/alert`, config),
+          motivationPromise
         ]);
 
+        // Mood Verileri
         const entries = weeklyRes.data.entries;
         setWeeklyData(entries);
 
@@ -116,10 +121,16 @@ export default function DashboardHome() {
           setIsVotedToday(true);
         }
 
+        // PDR Alert Verisi
         if (alertRes.data.warning) {
           setMoodAlertData(alertRes.data);
         } else {
-          setMoodAlertData(null); // Uyarı yoksa banner'ı kapat
+          setMoodAlertData(null);
+        }
+
+        // Motivasyon Verisi
+        if (motivationRes && motivationRes.data && !motivationRes.data.error) {
+          setMotivation(motivationRes.data);
         }
 
       } catch (error) {
@@ -129,31 +140,25 @@ export default function DashboardHome() {
       }
     };
 
-    fetchMoodData();
+    fetchDashboardData();
   }, [toast]); 
 
-const handleSaveMood = async () => {
+  const handleSaveMood = async () => {
     if (!selectedMood) return;
     setIsLoading(true);
 
     try {
       const token = localStorage.getItem("token");
       
-      // 1. Veriyi veritabanına yazıyoruz
       const response = await axios.post(
         `${apiUrl}/api/mood`,
         { mood_value: selectedMood, note: moodNote },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      toast({ 
-        description: response.data.message, 
-        variant: "default" 
-      });
-
+      toast({ description: response.data.message, variant: "default" });
       setIsVotedToday(true);
       
-      // 2. Grafiği sayfayı yenilemeden güncelliyoruz
       const newEntry = response.data.entry;
       setWeeklyData(prevData => {
         const existingIndex = prevData.findIndex(p => extractDate(p.entry_date) === extractDate(newEntry.entry_date));
@@ -166,20 +171,16 @@ const handleSaveMood = async () => {
         }
       });
 
-      // 3. İŞTE SİHİRLİ DOKUNUŞ: F5 atmadan Alarm durumunu anında arka planda tekrar soruyoruz!
+      // Alarm durumunu anında arka planda tekrar soruyoruz
       const alertRes = await axios.get(`${apiUrl}/api/mood/alert`, { headers: { Authorization: `Bearer ${token}` } });
       if (alertRes.data.warning) {
-        setMoodAlertData(alertRes.data); // Eğer alarm tetiklendiyse anında banner'ı aç
+        setMoodAlertData(alertRes.data); 
       } else {
-        setMoodAlertData(null); // Eğer adam fikrini değiştirip "İyi" yaparsa banner'ı anında kapat
+        setMoodAlertData(null); 
       }
 
     } catch (error: any) {
-      toast({ 
-        title: "Hata", 
-        description: error.response?.data?.error || "Kaydedilemedi", 
-        variant: "destructive" 
-      });
+      toast({ title: "Hata", description: error.response?.data?.error || "Kaydedilemedi", variant: "destructive" });
       if (error.response?.status === 401) {
         localStorage.removeItem("token");
       }
@@ -188,7 +189,7 @@ const handleSaveMood = async () => {
     }
   };
 
-const generateChartData = () => {
+  const generateChartData = () => {
     const data = [];
     const curr = new Date(); 
     
@@ -248,7 +249,6 @@ const generateChartData = () => {
             animate={{ opacity: 1, height: "auto", y: 0 }}
             exit={{ opacity: 0, height: 0, y: -20 }}
           >
-            {/* KAPATMA BUTONU (Erteleme Mantığı: Sayfa yenilenince geri gelir) */}
             <button 
               onClick={() => setMoodAlertData(null)}
               className="absolute top-3 right-3 text-destructive/60 hover:text-destructive hover:bg-destructive/10 rounded-full p-1 transition-colors"
@@ -257,7 +257,7 @@ const generateChartData = () => {
             </button>
 
             <div className="flex items-start gap-4">
-              <AlertCircle className="w-8 h-8 text-warning text-destructivem flex-shrink-0 mt-1" />
+              <AlertCircle className="w-8 h-8 text-warning text-destructive flex-shrink-0 mt-1" />
               <div>
                 <h3 className="font-bold text-destructive text-lg">Önemli Bir Mesajın Var</h3>
                 <p className="text-foreground text-sm mt-1">{moodAlertData.message}</p>
@@ -273,18 +273,33 @@ const generateChartData = () => {
         )}
       </AnimatePresence>
 
+      {/* DİNAMİK MOTİVASYON KARTI */}
       <motion.div
-        className="bg-primary/5 border border-primary/10 rounded-2xl p-5"
+        className="relative overflow-hidden glass-card rounded-2xl p-6 md:p-8 group hover:border-primary/50 transition-all hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-1"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
       >
-        <p className="text-foreground italic font-medium">"{dailyQuote.text}"</p>
-        <p className="text-muted-foreground text-sm mt-1">— {dailyQuote.author}</p>
+        <Sparkles className="absolute -top-4 -right-4 w-24 h-24 text-primary/5 opacity-20 group-hover:rotate-12 transition-transform duration-700 pointer-events-none" />
+        
+        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center gap-4 md:gap-6">
+          <div className="bg-primary/10 p-3 rounded-2xl shrink-0">
+            <Quote className="w-6 h-6 md:w-8 md:h-8 text-primary animate-pulse" />
+          </div>
+          <div>
+            <h4 className="text-[10px] md:text-xs font-bold uppercase tracking-widest text-primary/60 mb-1">
+              Günün Motivasyonu {motivation && `(#${motivation.sort_order})`}
+            </h4>
+            <p className="text-lg md:text-xl font-medium text-foreground leading-relaxed italic">
+              "{motivation?.message || "Her yeni gün, yeni bir başlangıçtır. Derin bir nefes al ve adım at."}"
+            </p>
+          </div>
+        </div>
       </motion.div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
+        {/* MOOD SEÇİCİ */}
         <motion.div
           className="glass-card rounded-2xl p-6 group hover:border-primary/50 hover:shadow-lg hover:shadow-primary/20 hover:-translate-y-1"
           initial={{ opacity: 0, y: 10 }}
@@ -328,6 +343,7 @@ const generateChartData = () => {
           </Button>
         </motion.div>
 
+        {/* HAFTALIK MOOD GRAFİĞİ */}
         <motion.div
           className="glass-card rounded-2xl p-6 flex flex-col group hover:border-primary/50 hover:shadow-lg hover:shadow-primary/20 hover:-translate-y-1"
           initial={{ opacity: 0, y: 10 }}
@@ -400,7 +416,6 @@ const generateChartData = () => {
                 next[i] = !next[i];
                 setHabitState(next);
               }}
-              // w-full vererek kutunun içine tam oturmasını sağladık
               className={`w-full flex flex-col items-center justify-center gap-2 p-3 rounded-xl transition-all duration-300 ${
                 habitState[i]
                   ? "bg-primary/20 text-primary ring-2 ring-primary/30 scale-105 shadow-sm group hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-1"
@@ -412,7 +427,6 @@ const generateChartData = () => {
             </button>
           ))}
         </div>
-
       </motion.div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

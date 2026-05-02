@@ -24,7 +24,8 @@ import {
   ChevronLeft,
   ChevronRight,
   PieChart,
-  LogOut
+  LogOut,
+  MessageCircleHeart
 } from "lucide-react";
 
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -39,6 +40,7 @@ const studentNavItems = [
 const pdrNavItems = [
   { title: "Genel İstatistikler", url: "/pdr-dashboard", icon: PieChart },
   { title: "Blog Yönetimi", url: "/pdr-dashboard/blog", icon: BookOpen }, 
+  { title: "Motivasyon Mesajları", url: "/pdr-dashboard/motivation", icon: MessageCircleHeart },
   { title: "Kriz Uyarı Merkezi", url: "/pdr-dashboard/alerts", icon: AlertTriangle },
 ];
 
@@ -145,7 +147,7 @@ export default function DashboardLayout() {
     localStorage.removeItem("token");
     localStorage.removeItem("userRole");
     localStorage.removeItem("userDepartment");
-    navigate("/giris");
+    navigate("/");
   };
 
   return (
