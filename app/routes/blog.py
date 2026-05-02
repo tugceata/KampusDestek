@@ -1,6 +1,6 @@
 """
 KampusDestek - Blog Route'ları
-==============================
+
 PDR uzmanlarına yönelik blog yazısı oluşturma, düzenleme ve silme endpoint'leri.
 Yayınlanan yazılar herkese açık, taslaklar yalnızca yazara görünür.
 """
@@ -15,7 +15,7 @@ import unicodedata
 blog_bp = Blueprint('blog', __name__)
 
 
-# ==================== YARDIMCI FONKSİYONLAR ====================
+#  YARDIMCI FONKSİYONLAR 
 
 def _pdr_required(current_user_id: int):
     """
@@ -25,7 +25,9 @@ def _pdr_required(current_user_id: int):
     user = User.query.get(current_user_id)
     if not user:
         return jsonify({"error": "Kullanıcı bulunamadı."}), 403
-    if user.role not in (UserRole.pdr_uzmani, UserRole.admin):
+        
+    user_role = getattr(user.role, 'value', user.role)
+    if user_role not in (UserRole.pdr_uzmani.value, UserRole.admin.value, "pdr_uzmani", "admin"):
         return jsonify({"error": "Bu işlem yalnızca PDR uzmanları tarafından gerçekleştirilebilir."}), 403
     return None
 
@@ -68,7 +70,7 @@ def _serialize_post(post: BlogPost) -> dict:
     }
 
 
-# ==================== ENDPOINT'LER ====================
+#  ENDPOINT'LER 
 
 @blog_bp.route('/posts', methods=['GET'])
 @jwt_required()
