@@ -39,18 +39,28 @@ def _serialize_message(msg: MotivationMessage) -> dict:
 @jwt_required()
 def get_today_motivation():
     """
-    Bugünkü motivasyon mesajını döndürüyor giris yapan kullancılar erisebilir
-    Tüm öğrenciler aynı günde aynı mesajı görür; 30 günde bir döngü yeniden başlar.
+    Bugünkü motivasyon mesajını döndürür. Tüm öğrenciler aynı günde aynı mesajı görür.
+    Mesajlar havuzdaki toplam sayıya göre döngüsel sırayla gösterilir yani mesaj sayısı 30'dan az veya fazla olsa da doğru çalışır.
     """
     today = datetime.now(timezone.utc)
 
-    # Yılın kaçıncı günü olduğunu al (1–365)
+    # Kaç mesaj var?
+    total = MotivationMessage.query.count()
+    if total == 0:
+        return jsonify({"error": "Henüz motivasyon mesajı eklenmemiş."}), 404
+
+    # Yılın kaçıncı günü? Mesaj sayısına göre döngüsel index hesapla (0 tabanlı)
     day_of_year = today.timetuple().tm_yday
+    index = day_of_year % total  # 0 ile (total-1) arası
 
-    # 1–30 arasında döngüsel sıra numarası hesapla
-    sort_order = (day_of_year % 30) + 1
-
-    message = MotivationMessage.query.filter_by(sort_order=sort_order).first()
+    # sort_order'a göre sıralı listeden index'teki mesajı al
+    message = (
+        MotivationMessage.query
+        .order_by(MotivationMessage.sort_order.asc())
+        .offset(index)
+        .limit(1)
+        .first()
+    )
 
     if not message:
         return jsonify({"error": "Motivasyon mesajı bulunamadı."}), 404
@@ -67,10 +77,7 @@ def get_today_motivation():
 @motivation_bp.route('/', methods=['GET'])
 @jwt_required()
 def list_motivation_messages():
-    """
-    Tüm motivasyon mesajlarını sıra numarasına göre listeler.
-    Yalnızca PDR uzmanı veya admin erişebilir.
-    """
+# Tüm motivasyon mesajlarını sıra numarasına göre listeler. Yalnızca PDR uzmanı veya admin erişebilir.
     current_user_id = int(get_jwt_identity())
 
     error_response = _pdr_required(current_user_id)
@@ -93,8 +100,8 @@ def create_motivation_message():
     Yalnızca PDR uzmanı veya admin erişebilir.
 
     İstek gövdesi (JSON):
-      - message    : Mesaj metni (zorunlu, max 300 karakter)
-      - sort_order : Sıra numarası (zorunlu)
+      - message: Mesaj metni (zorunlu ve max 300 karakter)
+      - sort_order: Sıra numarası (zorunlu)
     """
     current_user_id = int(get_jwt_identity())
 
@@ -140,8 +147,8 @@ def update_motivation_message(message_id):
     Yalnızca PDR uzmanı veya admin erişebilir.
 
     Kısmi güncelleme desteklenir: sadece değiştirmek istediğiniz alanı gönderin.
-      - message    : Yeni mesaj metni (max 300 karakter)
-      - sort_order : Yeni sıra numarası (benzersiz, >= 1)
+      - message: Yeni mesaj metni (max 300 karakter)
+      - sort_order: Yeni sıra numarası (benzersiz, >= 1)
     """
     current_user_id = int(get_jwt_identity())
 
