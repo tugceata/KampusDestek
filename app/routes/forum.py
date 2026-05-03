@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.models import db, ForumPost, ForumVote, ForumComment, User, ForumCategory, Report, ReportCategory
+from app.models import db, ForumPost, ForumVote, ForumComment, User, ForumCategory, Report, ReportCategory, UserRole
 
 forum_bp = Blueprint('forum', __name__)
 
