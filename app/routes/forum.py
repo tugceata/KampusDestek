@@ -149,8 +149,8 @@ def create_post():
     if is_pdr_announcement:
         if not author or author.role not in (UserRole.pdr_uzmani, UserRole.admin):
             return jsonify({"error": "Sadece PDR uzmanları duyuru oluşturabilir"}), 403
-        # Duyurular arayüzde kategori sormadığından doğrudan "duyuru" kategorisine alınır
-        category_enum = ForumCategory.duyuru
+        # Duyuruların kategorisi yoktur, boş bırakılır
+        category_enum = None
     else:
         # Normal postlarda kategori zorunlu
         if not category_str:
