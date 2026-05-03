@@ -5,9 +5,10 @@ Admin rolündeki kullanıcıların şikayet edilen
 içerikleri görüntülemesi ve yönetmesi için kullanılır.
 """
 
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.models import db, User, UserRole, ForumPost, Report
+from app.models import db, User, UserRole, ForumPost, Report, IdentityRequest, IdentityRequestStatus, AdminAccessLog, Warning
+from datetime import datetime, timezone
 
 admin_bp = Blueprint('admin', __name__)
 
@@ -25,7 +26,7 @@ def _admin_required(current_user_id: int):
 def get_reports():
     """
     Şikayet edilerek otomatik gizlenmiş tüm forum gönderilerini listeler.
-    Her gönderi için toplam şikayet sayısını ve hangi sebeplerden (kategori)
+    Her gönderi için toplam şikayet sayısını ve hangi kategori
     şikayet edildiğini ekrana getirir.
     """
     current_user_id = int(get_jwt_identity())
@@ -67,3 +68,204 @@ def get_reports():
         "message": "Şikayet edilen ve gizlenen gönderiler başarıyla listelendi.",
         "hidden_posts": results
     }), 200
+
+
+@admin_bp.route('/identity-requests', methods=['GET'])
+@jwt_required()
+def get_identity_requests():
+    """
+    PDR uzmanları tarafından açılan kimlik taleplerini (pending, approved, rejected) listeler.
+    """
+    current_user_id = int(get_jwt_identity())
+    
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    requests = IdentityRequest.query.order_by(IdentityRequest.created_at.desc()).all()
+    
+    results = []
+    for req in requests:
+        results.append({
+            "id": req.id,
+            "pdr_id": req.pdr_id,
+            "post_id": req.post_id,
+            "reason": req.reason,
+            "status": req.status.value,
+            "created_at": req.created_at.isoformat() if req.created_at else None,
+            "reviewed_at": req.reviewed_at.isoformat() if req.reviewed_at else None,
+            "reviewed_by": req.reviewed_by
+        })
+
+    return jsonify({"identity_requests": results}), 200
+
+
+@admin_bp.route('/identity-requests/<int:request_id>/review', methods=['POST'])
+@jwt_required()
+def review_identity_request(request_id):
+    """
+    Adminin PDR kimlik talebini onaylaması (approved) veya reddetmesi (rejected).
+    """
+    current_user_id = int(get_jwt_identity())
+    
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    data = request.get_json()
+    if not data:
+        return jsonify({"error": "Geçersiz veri."}), 400
+
+    action = data.get('action') # 'approve' veya 'reject'
+    if action not in ['approve', 'reject']:
+        return jsonify({"error": "Geçerli bir işlem (approve/reject) belirtilmeli."}), 400
+
+    req = IdentityRequest.query.get(request_id)
+    if not req:
+        return jsonify({"error": "Talep bulunamadı."}), 404
+
+    if req.status != IdentityRequestStatus.pending:
+        return jsonify({"error": "Bu talep zaten değerlendirilmiş."}), 400
+
+    req.status = IdentityRequestStatus.approved if action == 'approve' else IdentityRequestStatus.rejected
+    req.reviewed_at = datetime.now(timezone.utc)
+    req.reviewed_by = current_user_id
+
+    db.session.commit()
+
+    if req.status == IdentityRequestStatus.approved:
+        return jsonify({"message": "Talep onaylandı, öğrenci kimliği PDR'ye açıldı."}), 200
+    else:
+        return jsonify({"message": "Talep reddedildi."}), 200
+
+
+@admin_bp.route('/reports/<int:post_id>/approve', methods=['POST'])
+@jwt_required()
+def approve_hidden_post(post_id):
+    """
+    Şikayet edilip gizlenmiş bir forum gönderisini onaylayarak (is_hidden=False)
+    tekrar görünür hale getirir ve şikayetleri siler.
+    """
+    current_user_id = int(get_jwt_identity())
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    post = ForumPost.query.get(post_id)
+    if not post:
+        return jsonify({"error": "Gönderi bulunamadı."}), 404
+
+    post.is_hidden = False
+    
+    # İsteğe bağlı: Gönderiye yapılmış eski şikayetleri silebiliriz veya tutabiliriz.
+    # Genelde onaylandıktan sonra tekrar aynı sayıya ulaşmasın diye şikayetler silinir.
+    Report.query.filter_by(post_id=post.id).delete()
+    
+    db.session.commit()
+
+    return jsonify({"message": "Gönderi onaylandı ve tekrar görünür hale getirildi."}), 200
+
+
+@admin_bp.route('/reports/<int:post_id>', methods=['DELETE'])
+@jwt_required()
+def delete_hidden_post(post_id):
+    """
+    Şikayet edilmiş (veya edilmemiş) bir gönderiyi admin olarak kalıcı siler.
+    """
+    current_user_id = int(get_jwt_identity())
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    post = ForumPost.query.get(post_id)
+    if not post:
+        return jsonify({"error": "Gönderi bulunamadı."}), 404
+
+    db.session.delete(post)
+    db.session.commit()
+
+    return jsonify({"message": "Gönderi kalıcı olarak silindi."}), 200
+
+
+@admin_bp.route('/reveal/<int:post_id>', methods=['POST'])
+@jwt_required()
+def reveal_identity(post_id):
+    """
+    Ciddi vakalarda (şiddet, intihar vb.) adminin doğrudan öğrenci kimliğine erişmesini sağlar.
+    Erişim AdminAccessLog tablosuna kaydedilir.
+    Sebep belirtmek (min 10 karakter) zorunludur.
+    """
+    current_user_id = int(get_jwt_identity())
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    data = request.get_json()
+    if not data:
+        return jsonify({"error": "Geçersiz veri."}), 400
+
+    reason = data.get('reason', '')
+    if not reason or len(reason.strip()) < 10:
+        return jsonify({"error": "Geçerli bir sebep belirtmelisiniz (en az 10 karakter)."}), 400
+
+    post = ForumPost.query.get(post_id)
+    if not post:
+        return jsonify({"error": "Gönderi bulunamadı."}), 404
+
+    student = post.user
+    if not student:
+        return jsonify({"error": "Bu gönderinin sahibi bulunamadı."}), 404
+
+    # Log the access
+    access_log = AdminAccessLog(
+        admin_id=current_user_id,
+        post_id=post.id,
+        reason=reason.strip()
+    )
+    db.session.add(access_log)
+    db.session.commit()
+
+    return jsonify({
+        "message": "Kimlik bilgisine erişim sağlandı ve loglandı.",
+        "student_info": {
+            "user_id": student.id,
+            "email": student.auth.email if student.auth else "Bilinmiyor",
+            "department": student.department or "Bilinmiyor",
+            "grade": student.grade,
+            "anonymous_name": student.anonymous_profile.anonymous_name if student.anonymous_profile else "Bilinmiyor"
+        }
+    }), 200
+
+
+@admin_bp.route('/users/<int:user_id>/warn', methods=['POST'])
+@jwt_required()
+def warn_user(user_id):
+    """
+    Adminin bir kullanıcıya uyarı (warning) vermesini sağlar.
+    """
+    current_user_id = int(get_jwt_identity())
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    data = request.get_json()
+    if not data:
+        return jsonify({"error": "Geçersiz veri."}), 400
+
+    reason = data.get('reason', '')
+    if not reason or len(reason.strip()) < 5:
+        return jsonify({"error": "Geçerli bir uyarı sebebi belirtmelisiniz (en az 5 karakter)."}), 400
+
+    target_user = User.query.get(user_id)
+    if not target_user:
+        return jsonify({"error": "Kullanıcı bulunamadı."}), 404
+
+    warning = Warning(
+        user_id=target_user.id,
+        admin_id=current_user_id,
+        reason=reason.strip()
+    )
+    db.session.add(warning)
+    db.session.commit()
+
+    return jsonify({"message": "Kullanıcıya başarıyla uyarı verildi."}), 200

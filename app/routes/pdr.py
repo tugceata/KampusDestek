@@ -5,9 +5,9 @@ PDR uzmanlarının öğrencilerin genel durumunu analiz etmesi için
 anonim veriler sunan endpoint'ler. Bireysel veri gösterilmez.
 """
 
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.models import db, User, UserRole, MoodEntry, ForumPost, CrisisAlert
+from app.models import db, User, UserRole, MoodEntry, ForumPost, CrisisAlert, IdentityRequest, IdentityRequestStatus
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import func
 
@@ -96,3 +96,92 @@ def get_pdr_stats():
         "weekly_post_trend": weekly_trend,
         "active_crisis_alerts": active_alerts
     }), 200
+
+
+@pdr_bp.route('/identity-request', methods=['POST'])
+@jwt_required()
+def create_identity_request():
+    """
+    PDR uzmanının tehlikeli / endişe verici bir gönderi için öğrencinin kimliğini talep etmesini sağlar.
+    """
+    current_user_id = int(get_jwt_identity())
+    
+    error_response = _pdr_required(current_user_id)
+    if error_response:
+        return error_response
+
+    data = request.get_json()
+    if not data:
+        return jsonify({"error": "Geçersiz veri."}), 400
+
+    post_id = data.get('post_id')
+    reason = data.get('reason')
+
+    if not post_id or not reason:
+        return jsonify({"error": "Gönderi ID ve sebep alanları zorunludur."}), 400
+
+    if len(reason.strip()) < 10:
+        return jsonify({"error": "Sebep en az 10 karakter olmalıdır."}), 400
+
+    post = ForumPost.query.get(post_id)
+    if not post:
+        return jsonify({"error": "Gönderi bulunamadı."}), 404
+
+    # Daha önce aynı post için beklemede olan veya onaylanmış bir talep var mı?
+    existing_request = IdentityRequest.query.filter_by(pdr_id=current_user_id, post_id=post_id).first()
+    if existing_request and existing_request.status != IdentityRequestStatus.rejected:
+        return jsonify({"error": "Bu gönderi için zaten aktif bir kimlik talebiniz bulunuyor."}), 400
+
+    new_request = IdentityRequest(
+        pdr_id=current_user_id,
+        post_id=post_id,
+        reason=reason.strip()
+    )
+
+    db.session.add(new_request)
+    db.session.commit()
+
+    return jsonify({"message": "Kimlik talebiniz admin onayına sunuldu."}), 201
+
+
+@pdr_bp.route('/identity-requests', methods=['GET'])
+@jwt_required()
+def get_pdr_identity_requests():
+    """
+    PDR uzmanının oluşturduğu kimlik taleplerinin durumunu listeler.
+    Eğer talep onaylandıysa (approved), öğrencinin kimlik bilgileri de döndürülür.
+    """
+    current_user_id = int(get_jwt_identity())
+    
+    error_response = _pdr_required(current_user_id)
+    if error_response:
+        return error_response
+
+    requests = IdentityRequest.query.filter_by(pdr_id=current_user_id).order_by(IdentityRequest.created_at.desc()).all()
+    
+    results = []
+    for req in requests:
+        req_data = {
+            "id": req.id,
+            "post_id": req.post_id,
+            "reason": req.reason,
+            "status": req.status.value,
+            "created_at": req.created_at.isoformat() if req.created_at else None,
+            "reviewed_at": req.reviewed_at.isoformat() if req.reviewed_at else None
+        }
+
+        # Eğer onaylanmışsa, öğrencinin bilgilerini ekle
+        if req.status == IdentityRequestStatus.approved:
+            post = req.post
+            if post and post.user:
+                student = post.user
+                req_data["student_info"] = {
+                    "email": student.auth.email if student.auth else "Bilinmiyor",
+                    "department": student.department or "Bilinmiyor",
+                    "grade": student.grade,
+                    "anonymous_name": student.anonymous_profile.anonymous_name if student.anonymous_profile else "Bilinmiyor"
+                }
+
+        results.append(req_data)
+
+    return jsonify({"identity_requests": results}), 200
