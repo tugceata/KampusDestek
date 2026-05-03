@@ -294,6 +294,26 @@ class IdentityRequest(db.Model):
         return f"<IdentityRequest {self.id} status={self.status.value}>"
 
 
+#  ADMİN ERİŞİM LOGLARI 
+
+class AdminAccessLog(db.Model):
+    """Adminin kimlik bilgilerine eriştiği durumlarda (ciddi vakalar) tutulan log."""
+    __tablename__ = "admin_access_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    admin_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="CASCADE"), nullable=False)
+    reason = db.Column(db.String(500), nullable=False)
+    accessed_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+    # İlişkiler
+    admin = db.relationship("User", foreign_keys=[admin_id])
+    post = db.relationship("ForumPost", backref="admin_access_logs")
+
+    def __repr__(self):
+        return f"<AdminAccessLog {self.id} admin={self.admin_id} post={self.post_id}>"
+
+
 #  BAŞLANGIÇ VERİLERİ 
 
 def seed_motivation_messages():
