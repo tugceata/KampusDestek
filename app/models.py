@@ -34,10 +34,6 @@ class ForumCategory(enum.Enum):
     iliskiler = "iliskiler"
 
 
-class IdentityRequestStatus(enum.Enum):
-    pending = "pending"
-    approved = "approved"
-    rejected = "rejected"
 
 
 #  KİMLİK DOĞRULAMA 
@@ -156,6 +152,7 @@ class ForumPost(db.Model):
     is_hidden = db.Column(db.Boolean, default=False)
     upvote_count = db.Column(db.Integer, default=0)
     comment_count = db.Column(db.Integer, default=0)
+    is_deleted = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     # İlişkiler
@@ -164,7 +161,8 @@ class ForumPost(db.Model):
     post_reports = db.relationship("Report", backref="post", cascade="all, delete-orphan")
 
     def __repr__(self):
-        return f"<ForumPost {self.id} cat={self.category.value}>"
+        cat = self.category.value if self.category else "duyuru"
+        return f"<ForumPost {self.id} cat={cat}>"
 
 
 class ForumComment(db.Model):
@@ -175,6 +173,7 @@ class ForumComment(db.Model):
     post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="CASCADE"))
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
     content = db.Column(db.Text, nullable=False)
+    is_deleted = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     def __repr__(self):
@@ -273,45 +272,37 @@ class Warning(db.Model):
 #  KİMLİK TALEBİ 
 
 class IdentityRequest(db.Model):
-    """PDR uzmanlarının öğrencilerin kimlik bilgilerini talep etmesi."""
+    """PDR uzmaninin admindan kimlik talep etmesi."""
     __tablename__ = "identity_requests"
 
     id = db.Column(db.Integer, primary_key=True)
-    pdr_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="CASCADE"), nullable=False)
+    post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="CASCADE"))
+    requested_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
     reason = db.Column(db.String(500), nullable=False)
-    status = db.Column(db.Enum(IdentityRequestStatus), nullable=False, default=IdentityRequestStatus.pending)
-    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
-    reviewed_at = db.Column(db.DateTime(timezone=True))
+    status = db.Column(db.String(20), default="beklemede")  # beklemede, onaylandi, reddedildi
     reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-
-    # İlişkiler
-    pdr = db.relationship("User", foreign_keys=[pdr_id], backref="identity_requests_made")
-    admin = db.relationship("User", foreign_keys=[reviewed_by])
-    post = db.relationship("ForumPost", backref="identity_requests")
+    reviewed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     def __repr__(self):
-        return f"<IdentityRequest {self.id} status={self.status.value}>"
+        return f"<IdentityRequest post={self.post_id} status={self.status}>"
 
 
 #  ADMİN ERİŞİM LOGLARI 
 
 class AdminAccessLog(db.Model):
-    """Adminin kimlik bilgilerine eriştiği durumlarda (ciddi vakalar) tutulan log."""
+    """Admin kimlik erisimlerinin logu. Her erisim kayit altinda."""
     __tablename__ = "admin_access_logs"
 
     id = db.Column(db.Integer, primary_key=True)
-    admin_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="CASCADE"), nullable=False)
+    admin_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
+    target_user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
+    post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="SET NULL"), nullable=True)
     reason = db.Column(db.String(500), nullable=False)
     accessed_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
-    # İlişkiler
-    admin = db.relationship("User", foreign_keys=[admin_id])
-    post = db.relationship("ForumPost", backref="admin_access_logs")
-
     def __repr__(self):
-        return f"<AdminAccessLog {self.id} admin={self.admin_id} post={self.post_id}>"
+        return f"<AdminAccessLog admin={self.admin_id} target={self.target_user_id}>"
 
 
 #  BAŞLANGIÇ VERİLERİ 
