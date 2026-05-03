@@ -149,15 +149,17 @@ def create_post():
     if is_pdr_announcement:
         if not author or author.role not in (UserRole.pdr_uzmani, UserRole.admin):
             return jsonify({"error": "Sadece PDR uzmanları duyuru oluşturabilir"}), 403
-            
-    # Kategori Doğrulama
-    if not category_str:
-        return jsonify({"error": "Kategori zorunludur"}), 400
-        
-    try:
-        category_enum = ForumCategory(category_str)
-    except ValueError:
-        return jsonify({"error": "Geçersiz kategori"}), 400
+        # Duyurular arayüzde kategori sormadığından doğrudan "duyuru" kategorisine alınır
+        category_enum = ForumCategory.duyuru
+    else:
+        # Normal postlarda kategori zorunlu
+        if not category_str:
+            return jsonify({"error": "Kategori zorunludur"}), 400
+        try:
+            category_enum = ForumCategory(category_str)
+        except ValueError:
+            return jsonify({"error": "Geçersiz kategori"}), 400
+
         
     # İçerik Doğrulama
     if not content or not content.strip():
