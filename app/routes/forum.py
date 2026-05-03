@@ -190,7 +190,7 @@ def create_post():
         "post": {
             "id": new_post.id,
             "author_department": author_department,
-            "category": new_post.category.value,
+            "category": new_post.category.value if new_post.category else "duyuru",
             "content": new_post.content,
             "upvote_count": new_post.upvote_count,
             "comment_count": new_post.comment_count,
