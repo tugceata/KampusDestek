@@ -12,6 +12,12 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # Veritabaninin gercekten hazir olup olmadigini kontrol et
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kampusdestek"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   web:
     build: .
@@ -23,7 +29,9 @@ services:
       - SECRET_KEY=dev_dummy_secret_key_123
       - JWT_SECRET_KEY=dev_dummy_jwt_secret_key_123
     depends_on:
-      - db
+      db:
+        # DB saglikliysa web baslar
+        condition: service_healthy
 
 volumes:
   postgres_data:
