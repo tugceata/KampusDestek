@@ -187,7 +187,6 @@ def delete_hidden_post(post_id):
     return jsonify({"message": "Gönderi kalıcı olarak silindi."}), 200
 
 
-
 @admin_bp.route('/reveal/<int:post_id>', methods=['POST'])
 @jwt_required()
 def reveal_identity(post_id):
@@ -236,3 +235,37 @@ def reveal_identity(post_id):
             "anonymous_name": student.anonymous_profile.anonymous_name if student.anonymous_profile else "Bilinmiyor"
         }
     }), 200
+
+
+@admin_bp.route('/users/<int:user_id>/warn', methods=['POST'])
+@jwt_required()
+def warn_user(user_id):
+    """
+    Adminin bir kullanıcıya uyarı (warning) vermesini sağlar.
+    """
+    current_user_id = int(get_jwt_identity())
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    data = request.get_json()
+    if not data:
+        return jsonify({"error": "Geçersiz veri."}), 400
+
+    reason = data.get('reason', '')
+    if not reason or len(reason.strip()) < 5:
+        return jsonify({"error": "Geçerli bir uyarı sebebi belirtmelisiniz (en az 5 karakter)."}), 400
+
+    target_user = User.query.get(user_id)
+    if not target_user:
+        return jsonify({"error": "Kullanıcı bulunamadı."}), 404
+
+    warning = Warning(
+        user_id=target_user.id,
+        admin_id=current_user_id,
+        reason=reason.strip()
+    )
+    db.session.add(warning)
+    db.session.commit()
+
+    return jsonify({"message": "Kullanıcıya başarıyla uyarı verildi."}), 200
