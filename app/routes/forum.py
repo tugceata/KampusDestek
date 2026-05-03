@@ -371,3 +371,30 @@ def report_post(post_id):
         response["info"] = "İçerik yeterli sayıda şikayet aldığı için otomatik olarak gizlendi ve admin incelemesine alındı."
 
     return jsonify(response), 201
+
+
+@forum_bp.route('/announcements/<int:post_id>', methods=['DELETE'])
+@jwt_required()
+def delete_announcement(post_id):
+    # PDR uzmanı kendi duyurusunu, admin ise tüm duyuruları silebilir.
+    current_user_id = int(get_jwt_identity())
+    author = User.query.get(current_user_id)
+
+    if not author or author.role not in (UserRole.pdr_uzmani, UserRole.admin):
+        return jsonify({"error": "Bu işlem yalnızca PDR uzmanı veya yöneticilere özeldir."}), 403
+
+    post = ForumPost.query.get(post_id)
+    if not post:
+        return jsonify({"error": "Gönderi bulunamadı."}), 404
+
+    if not post.is_pdr_announcement:
+        return jsonify({"error": "Bu endpoint yalnızca PDR duyurularını silmek için kullanılabilir."}), 400
+
+    # Admin her duyuruyu silebilir; PDR uzmanı yalnızca kendi duyurusunu silebilir
+    if author.role == UserRole.pdr_uzmani and post.user_id != current_user_id:
+        return jsonify({"error": "Yalnızca kendi duyurularınızı silebilirsiniz."}), 403
+
+    db.session.delete(post)
+    db.session.commit()
+
+    return jsonify({"message": "Duyuru başarıyla silindi."}), 200
