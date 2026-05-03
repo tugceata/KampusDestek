@@ -7,7 +7,7 @@ içerikleri görüntülemesi ve yönetmesi için kullanılır.
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.models import db, User, UserRole, ForumPost, Report, IdentityRequest, IdentityRequestStatus
+from app.models import db, User, UserRole, ForumPost, Report, IdentityRequest, IdentityRequestStatus, AdminAccessLog, Warning
 from datetime import datetime, timezone
 
 admin_bp = Blueprint('admin', __name__)
@@ -26,7 +26,7 @@ def _admin_required(current_user_id: int):
 def get_reports():
     """
     Şikayet edilerek otomatik gizlenmiş tüm forum gönderilerini listeler.
-    Her gönderi için toplam şikayet sayısını ve hangi sebeplerden (kategori)
+    Her gönderi için toplam şikayet sayısını ve hangi kategori
     şikayet edildiğini ekrana getirir.
     """
     current_user_id = int(get_jwt_identity())
@@ -137,3 +137,54 @@ def review_identity_request(request_id):
         return jsonify({"message": "Talep onaylandı, öğrenci kimliği PDR'ye açıldı."}), 200
     else:
         return jsonify({"message": "Talep reddedildi."}), 200
+
+
+@admin_bp.route('/reports/<int:post_id>/approve', methods=['POST'])
+@jwt_required()
+def approve_hidden_post(post_id):
+    """
+    Şikayet edilip gizlenmiş bir forum gönderisini onaylayarak (is_hidden=False)
+    tekrar görünür hale getirir ve şikayetleri siler.
+    """
+    current_user_id = int(get_jwt_identity())
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    post = ForumPost.query.get(post_id)
+    if not post:
+        return jsonify({"error": "Gönderi bulunamadı."}), 404
+
+    post.is_hidden = False
+    
+    # İsteğe bağlı: Gönderiye yapılmış eski şikayetleri silebiliriz veya tutabiliriz.
+    # Genelde onaylandıktan sonra tekrar aynı sayıya ulaşmasın diye şikayetler silinir.
+    Report.query.filter_by(post_id=post.id).delete()
+    
+    db.session.commit()
+
+    return jsonify({"message": "Gönderi onaylandı ve tekrar görünür hale getirildi."}), 200
+
+
+@admin_bp.route('/reports/<int:post_id>', methods=['DELETE'])
+@jwt_required()
+def delete_hidden_post(post_id):
+    """
+    Şikayet edilmiş (veya edilmemiş) bir gönderiyi admin olarak kalıcı siler.
+    """
+    current_user_id = int(get_jwt_identity())
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    post = ForumPost.query.get(post_id)
+    if not post:
+        return jsonify({"error": "Gönderi bulunamadı."}), 404
+
+    db.session.delete(post)
+    db.session.commit()
+
+    return jsonify({"message": "Gönderi kalıcı olarak silindi."}), 200
+
+
+
