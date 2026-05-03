@@ -49,7 +49,15 @@ def emergency_info():
 
 if __name__ == "__main__":
     with app.app_context():
-        # Tabloları oluştur ve seed verilerini yükle
+        # Önce migration'ları uygula (yeni enum değerleri, tablo değişiklikleri vb.)
+        from flask_migrate import upgrade as _upgrade
+        try:
+            _upgrade()
+            print("Migration'lar başarıyla uygulandı.")
+        except Exception as e:
+            print("Migration hatası (ilk kurulumda normal olabilir):", e)
+
+        # Tablolar yoksa oluştur ve başlangıç verilerini yükle
         db.create_all()
         try:
             seed_motivation_messages()
