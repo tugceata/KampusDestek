@@ -188,3 +188,51 @@ def delete_hidden_post(post_id):
 
 
 
+@admin_bp.route('/reveal/<int:post_id>', methods=['POST'])
+@jwt_required()
+def reveal_identity(post_id):
+    """
+    Ciddi vakalarda (şiddet, intihar vb.) adminin doğrudan öğrenci kimliğine erişmesini sağlar.
+    Erişim AdminAccessLog tablosuna kaydedilir.
+    Sebep belirtmek (min 10 karakter) zorunludur.
+    """
+    current_user_id = int(get_jwt_identity())
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    data = request.get_json()
+    if not data:
+        return jsonify({"error": "Geçersiz veri."}), 400
+
+    reason = data.get('reason', '')
+    if not reason or len(reason.strip()) < 10:
+        return jsonify({"error": "Geçerli bir sebep belirtmelisiniz (en az 10 karakter)."}), 400
+
+    post = ForumPost.query.get(post_id)
+    if not post:
+        return jsonify({"error": "Gönderi bulunamadı."}), 404
+
+    student = post.user
+    if not student:
+        return jsonify({"error": "Bu gönderinin sahibi bulunamadı."}), 404
+
+    # Log the access
+    access_log = AdminAccessLog(
+        admin_id=current_user_id,
+        post_id=post.id,
+        reason=reason.strip()
+    )
+    db.session.add(access_log)
+    db.session.commit()
+
+    return jsonify({
+        "message": "Kimlik bilgisine erişim sağlandı ve loglandı.",
+        "student_info": {
+            "user_id": student.id,
+            "email": student.auth.email if student.auth else "Bilinmiyor",
+            "department": student.department or "Bilinmiyor",
+            "grade": student.grade,
+            "anonymous_name": student.anonymous_profile.anonymous_name if student.anonymous_profile else "Bilinmiyor"
+        }
+    }), 200
