@@ -32,6 +32,7 @@ class ForumCategory(enum.Enum):
     uyum = "uyum"
     motivasyon = "motivasyon"
     iliskiler = "iliskiler"
+    duyuru = "duyuru"  # PDR uzmanlarının duyuruları için ayrılmış kategori
 
 
 class IdentityRequestStatus(enum.Enum):
