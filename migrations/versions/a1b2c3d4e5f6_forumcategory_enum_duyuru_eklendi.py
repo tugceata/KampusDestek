@@ -1,6 +1,8 @@
-#ForumCategory enum tipine 'duyuru' degeri eklendi
+# ForumPost tablosundaki category sütununu boş bırakılabilir (nullable) yaptık.
+# Duyurularda kategori olmadığı için bu gerekli.
 
 from alembic import op
+import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
@@ -11,11 +13,9 @@ depends_on = None
 
 
 def upgrade():
-    # PostgreSQL'deki forumcategory enum tipine yeni 'duyuru' değerini ekle
-    op.execute("ALTER TYPE forumcategory ADD VALUE IF NOT EXISTS 'duyuru'")
+    # category sütununu boş bırakılabilir yap (duyurular için)
+    op.alter_column('forum_posts', 'category', nullable=True)
 
 
 def downgrade():
-    # PostgreSQL'de enum'dan değer silmek doğrudan desteklenmez.
-    # Gerekirse enum'u yeniden oluşturmak gerekir, ancak bu riskli olduğundan burada sadece bilgilendirme bırakıyoruz.
-    pass
+    op.alter_column('forum_posts', 'category', nullable=False)

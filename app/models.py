@@ -32,7 +32,6 @@ class ForumCategory(enum.Enum):
     uyum = "uyum"
     motivasyon = "motivasyon"
     iliskiler = "iliskiler"
-    duyuru = "duyuru"  # PDR uzmanlarının duyuruları için ayrılmış kategori
 
 
 class IdentityRequestStatus(enum.Enum):
@@ -151,7 +150,7 @@ class ForumPost(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
-    category = db.Column(db.Enum(ForumCategory), nullable=False)
+    category = db.Column(db.Enum(ForumCategory), nullable=True)
     content = db.Column(db.Text, nullable=False)
     is_pdr_announcement = db.Column(db.Boolean, default=False)
     is_hidden = db.Column(db.Boolean, default=False)
