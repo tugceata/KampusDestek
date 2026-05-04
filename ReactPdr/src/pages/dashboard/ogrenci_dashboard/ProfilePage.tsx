@@ -131,6 +131,7 @@ export default function ProfilePage() {
         transition={{ delay: 0.2 }}
       >
         <h3 className="font-display font-bold text-foreground mb-4">Haftalık Mood</h3>
+        <div className="flex-1 min-h-[200px] outline-none [&_.recharts-wrapper]:!outline-none [&_.recharts-surface]:!outline-none [&_svg]:!outline-none">
         <ResponsiveContainer width="100%" height={250}>
           <BarChart data={weeklyChartData} margin={{ top: 20, right: 10, left: 0, bottom: 0 }}>
             <XAxis 
@@ -164,8 +165,9 @@ export default function ProfilePage() {
             />
           </BarChart>
         </ResponsiveContainer>
+        </div>
       </motion.div>
-
+        
       {/* Settings */}
       <div className="glass-card rounded-2xl p-4 space-y-1">
         {settingsItems.map((s) => (

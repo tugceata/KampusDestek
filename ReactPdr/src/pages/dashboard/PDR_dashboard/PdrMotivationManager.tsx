@@ -23,7 +23,7 @@ export default function PdrMotivationManager() {
   const [messageText, setMessageText] = useState("");
   const [sortOrder, setSortOrder] = useState<number>(1);
   
-  // YENİ: Silme (Pop-up) Modal State'leri
+  // Silme (Pop-up) Modal State'leri
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [messageToDelete, setMessageToDelete] = useState<number | null>(null);
 
@@ -75,7 +75,7 @@ export default function PdrMotivationManager() {
     setIsSubmitting(true);
     try {
       const token = localStorage.getItem("token");
-      const payload = { message: messageText, sort_order: sortOrder };
+      const payload = { message: messageText.trim(), sort_order: sortOrder };
       
       if (editingId) {
         await axios.put(`${apiUrl}/api/motivation/${editingId}`, payload, { 
@@ -102,13 +102,11 @@ export default function PdrMotivationManager() {
     }
   };
 
-  // YENİ: Silme Butonuna Basınca Çalışan (Modali Açan) Fonksiyon
   const confirmDelete = (id: number) => {
     setMessageToDelete(id);
     setIsDeleteModalOpen(true);
   };
 
-  // YENİ: Modalda "Evet, Sil" Denilince Çalışan Asıl Silme Fonksiyonu
   const executeDelete = async () => {
     if (!messageToDelete) return;
     
@@ -129,7 +127,7 @@ export default function PdrMotivationManager() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="max-w-5xl mx-auto space-y-6 relative">
       
       {/* Üst Kısım */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-border pb-6">
@@ -164,7 +162,7 @@ export default function PdrMotivationManager() {
                     Sıra: {msg.sort_order}
                   </span>
                   <span className="text-[10px] text-muted-foreground">
-                    {new Date(msg.created_at).toLocaleDateString("tr-TR")}
+                    {msg.created_at ? new Date(msg.created_at).toLocaleDateString("tr-TR") : "Yeni"}
                   </span>
                 </div>
                 <p className="text-foreground font-medium italic text-sm leading-relaxed line-clamp-4">
@@ -176,7 +174,6 @@ export default function PdrMotivationManager() {
                 <Button variant="ghost" size="sm" className="flex-1 hover:bg-primary/10 hover:text-primary" onClick={() => openModal(msg)}>
                   <Edit className="w-4 h-4 mr-2" /> Düzenle
                 </Button>
-                {/* Değişen Kısım: confirmDelete çağrılıyor */}
                 <Button variant="ghost" size="sm" className="flex-1 hover:bg-emergency/10 hover:text-emergency text-muted-foreground" onClick={() => confirmDelete(msg.id)}>
                   <Trash2 className="w-4 h-4 mr-2" /> Sil
                 </Button>
@@ -232,7 +229,7 @@ export default function PdrMotivationManager() {
         </DialogContent>
       </Dialog>
 
-      {/* YENİ: SİLME ONAY MODALI */}
+      {/* SİLME ONAY MODALI */}
       <Dialog open={isDeleteModalOpen} onOpenChange={setIsDeleteModalOpen}>
         <DialogContent className="sm:max-w-md rounded-2xl">
           <DialogHeader>

@@ -3,13 +3,12 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, ArrowUp, MessageSquare, Flag, Plus, Loader2, Send } from "lucide-react";
+import { Search, ArrowUp, MessageSquare, Flag, Plus, Loader2, Send, Megaphone, Trash2, AlertTriangle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import axios from "axios";
@@ -36,7 +35,7 @@ const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000";
 const formatTime = (isoString: string) => {
   if (!isoString) return "Az önce";
   const date = new Date(isoString);
-  return date.toLocaleDateString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 };
 
 export default function ForumPage() {
@@ -46,12 +45,12 @@ export default function ForumPage() {
   
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [search, setSearch] = useState("");
-  // SİHİRLİ DOKUNUŞ 1: Sıralama State'i eklendi
   const [sortBy, setSortBy] = useState("newest");
   
   const [openAsk, setOpenAsk] = useState(false);
   const [newPostCategory, setNewPostCategory] = useState("");
   const [newPostContent, setNewPostContent] = useState("");
+  const [isAnnouncement, setIsAnnouncement] = useState(false);
 
   const [commentModalOpen, setCommentModalOpen] = useState(false);
   const [activePostDetails, setActivePostDetails] = useState<any>(null);
@@ -62,7 +61,13 @@ export default function ForumPage() {
   const [reportPostId, setReportPostId] = useState<number | null>(null);
   const [reportCategory, setReportCategory] = useState("");
 
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [postToDelete, setPostToDelete] = useState<number | null>(null);
+
   const { toast } = useToast();
+
+  const userRole = localStorage.getItem("userRole");
+  const isPdr = userRole === "pdr_uzmani" || userRole === "admin";
 
   const fetchPosts = async () => {
     setIsLoading(true);
@@ -79,7 +84,6 @@ export default function ForumPage() {
       if (search.trim() !== "") {
         url += `&search=${search}`;
       }
-      
       if (sortBy === "popular") {
         url += `&sort=popular`;
       }
@@ -93,7 +97,6 @@ export default function ForumPage() {
     }
   };
 
-
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
       fetchPosts();
@@ -102,8 +105,14 @@ export default function ForumPage() {
   }, [selectedCategory, search, sortBy]);
 
   const handleCreatePost = async () => {
-    if (!newPostCategory || !newPostContent.trim()) {
-      toast({ description: "Lütfen kategori seçin ve içeriği doldurun.", variant: "destructive" });
+    // Duyuru değilse kategori seçimi zorunlu
+    if (!isAnnouncement && !newPostCategory) {
+      toast({ description: "Lütfen bir kategori seçin.", variant: "destructive" });
+      return;
+    }
+
+    if (!newPostContent.trim() || newPostContent.trim().length < 10) {
+      toast({ description: "Lütfen en az 10 karakterlik bir içerik girin.", variant: "destructive" });
       return;
     }
 
@@ -112,17 +121,25 @@ export default function ForumPage() {
       const token = localStorage.getItem("token");
       const config = { headers: { Authorization: `Bearer ${token}` } };
 
-      await axios.post(
-        `${apiUrl}/api/forum/posts`,
-        { category: newPostCategory, content: newPostContent },
-        config
-      );
+      // Temel payload (Sadece içerik ve duyuru mu bilgisi var)
+      const payload: any = {
+        content: newPostContent,
+        is_pdr_announcement: isPdr ? isAnnouncement : false
+      };
 
-      toast({ description: "Sorun başarıyla paylaşıldı!", variant: "default" });
+      // Eğer duyuru değilse, category alanını JSON'a ekle!
+      if (!isAnnouncement) {
+        payload.category = newPostCategory;
+      }
+
+      await axios.post(`${apiUrl}/api/forum/posts`, payload, config);
+
+      toast({ description: isAnnouncement ? "Duyuru başarıyla paylaşıldı!" : "Gönderi başarıyla paylaşıldı!", variant: "default" });
       
       setOpenAsk(false);
       setNewPostCategory("");
       setNewPostContent("");
+      setIsAnnouncement(false);
       fetchPosts(); 
 
     } catch (error: any) {
@@ -241,28 +258,66 @@ export default function ForumPage() {
     }
   };
 
+  const openDeleteModal = (postId: number) => {
+    setPostToDelete(postId);
+    setDeleteModalOpen(true);
+  };
+
+  const executeDelete = async () => {
+    if (!postToDelete) return;
+
+    try {
+      const token = localStorage.getItem("token");
+      
+      await axios.delete(`${apiUrl}/api/forum/announcements/${postToDelete}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      setPosts(posts.filter(p => p.id !== postToDelete));
+      toast({ description: "Duyuru başarıyla silindi." });
+    } catch (error: any) {
+      toast({ description: error.response?.data?.error || "Silme işlemi başarısız.", variant: "destructive" });
+    } finally {
+      setDeleteModalOpen(false);
+      setPostToDelete(null);
+    }
+  };
+
   const getCategoryLabel = (val: string) => {
+    if (!val) return "";
     const found = categories.find(c => c.value === val);
     return found ? found.label : val;
   };
 
+  const sortedAndGroupedPosts = [...posts].sort((a, b) => {
+    if (a.is_pdr_announcement && !b.is_pdr_announcement) return -1;
+    if (!a.is_pdr_announcement && b.is_pdr_announcement) return 1;  
+    return 0; 
+  });
+
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       
+      {/* Yorumlar Modalı */}
       <Dialog open={commentModalOpen} onOpenChange={setCommentModalOpen}>
         <DialogContent className="rounded-2xl p-6 border-primary/50 hover:shadow-lg hover:shadow-primary/20">
           <DialogHeader>
             <DialogTitle className="font-display text-primary">Yorumlar</DialogTitle>
           </DialogHeader>
           
-          <div className="flex-1 overflow-y-auto pr-2 space-y-4 my-2 custom-scrollbar">
+          <div className="flex-1 overflow-y-auto pr-2 space-y-4 my-2 custom-scrollbar max-h-[60vh]">
             {isLoadingComments ? (
               <div className="flex justify-center py-6"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
             ) : activePostDetails ? (
               <>
-                <div className="glass-card rounded-2xl p-6 hover:border-primary/50">
+                <div className={`glass-card rounded-2xl p-6 ${activePostDetails.is_pdr_announcement ? "border-2 border-primary bg-primary/5" : "hover:border-primary/50"}`}>
+                  {activePostDetails.is_pdr_announcement && (
+                    <Badge className="bg-primary text-white mb-3">📢 PDR Duyurusu</Badge>
+                  )}
                   <p className="text-sm text-foreground mb-2">{activePostDetails.content}</p>
-                  <span className="text-xs text-muted-foreground">{activePostDetails.author_department}</span>
+                  <span className={`text-xs font-bold ${activePostDetails.is_pdr_announcement ? "text-primary" : "text-muted-foreground"}`}>
+                    {activePostDetails.is_pdr_announcement ? "PDR Uzmanı" : activePostDetails.author_department}
+                  </span>
                 </div>
                 
                 <div className="space-y-3 mt-4">
@@ -270,10 +325,12 @@ export default function ForumPage() {
                     <p className="text-center text-sm text-muted-foreground py-4">Henüz yorum yok. İlk yorumu sen yap!</p>
                   ) : (
                     activePostDetails.comments.map((comment: any) => (
-                      <div key={comment.id} className="<glass-card rounded-2xl p-3 hover:border-primary/50 bg-background border border-border >">
+                      <div key={comment.id} className="glass-card rounded-2xl p-3 hover:border-primary/50 bg-background border border-border">
                         <p className="text-sm text-foreground mb-1">{comment.content}</p>
                         <div className="flex justify-between items-center text-[10px] text-muted-foreground">
-                          <span className="font-medium text-primary/80">{comment.author_department}</span>
+                          <span className={`font-medium ${comment.author_department?.includes("PDR") || comment.author_role === "pdr_uzmani" ? "text-primary font-bold" : "text-primary/80"}`}>
+                            {comment.author_role === "pdr_uzmani" || comment.author_department?.includes("PDR") ? "🛡️ PDR Uzmanı" : comment.author_department}
+                          </span>
                           <span>{formatTime(comment.created_at)}</span>
                         </div>
                       </div>
@@ -288,12 +345,12 @@ export default function ForumPage() {
 
           <div className="flex items-center gap-2 pt-2 border-t border-border">
             <Input
-              placeholder="Yorumunu yaz..."
+              placeholder={isPdr ? "PDR Uzmanı olarak yorum yap..." : "Yorumunu yaz..."}
               value={newComment}
-              onChange={(e) => setNewComment(e.target.value)}
+              onChange={(e: any) => setNewComment(e.target.value)}
               disabled={isSubmitting || isLoadingComments}
               className="rounded-2xl ring-primary/50 border-primary/50 hover:ring-primary/75"
-              onKeyDown={(e) => { if(e.key === 'Enter') handleSendComment() }}
+              onKeyDown={(e: any) => { if(e.key === 'Enter') handleSendComment() }}
             />
             <Button onClick={handleSendComment} disabled={!newComment.trim() || isSubmitting || isLoadingComments} className="hover:scale-110 rounded-xl px-3">
               {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
@@ -302,6 +359,7 @@ export default function ForumPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Şikayet Modalı */}
       <Dialog open={reportModalOpen} onOpenChange={setReportModalOpen}>
         <DialogContent className="rounded-2xl p-6 border-emergency/50 hover:shadow-lg hover:shadow-emergency/20 max-w-sm">
           <DialogHeader>
@@ -329,59 +387,118 @@ export default function ForumPage() {
         </DialogContent>
       </Dialog>
 
+      {/* SİLME ONAY MODALI */}
+      <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-emergency font-display text-xl">
+              <AlertTriangle className="w-6 h-6" />
+              Duyuru Silinecek
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <p className="text-muted-foreground">
+              Bu duyuruyu kaldırmak istediğinize emin misiniz? Öğrenciler artık bu bilgilendirmeyi göremeyecek.
+            </p>
+          </div>
+          <div className="flex justify-end gap-3 mt-2">
+            <Button variant="outline" onClick={() => setDeleteModalOpen(false)} className="rounded-xl border-border">
+              İptal
+            </Button>
+            <Button onClick={executeDelete} className="rounded-xl bg-emergency text-white hover:bg-emergency/90">
+              <Trash2 className="w-4 h-4 mr-2" />
+              Evet, Sil
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Üst Başlık ve Yeni Gönderi Butonu */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-display text-2xl text-primary font-bold text-foreground">Anonim Destek Forumu</h1>
-          <p className="text-muted-foreground text-sm">Sorularını sor, deneyimlerini paylaş</p>
+          <h1 className="font-display text-2xl text-primary font-bold text-foreground">
+            {isPdr ? "Forum Yönetimi" : "Anonim Destek Forumu"}
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            {isPdr ? "Öğrencilere duyuru yapın veya soruları yönetin." : "Sorularını sor, deneyimlerini paylaş"}
+          </p>
         </div>
-        <Dialog open={openAsk} onOpenChange={setOpenAsk}>
-          <DialogTrigger asChild>
-            <Button variant="hero" className=" rounded-2xl p-3 border-muted bg-primary text-white hover:bg-primary/90 group hover:border-primary/50 hover:shadow-lg hover:shadow-primry/10 hover:scale-105">
-              <Plus className="w-4 h-4 mr-1 hover:scale-10" /> Soru Sor
-            </Button>
-          </DialogTrigger>
+        
+        <Button onClick={() => setOpenAsk(true)} className="rounded-2xl p-3 border-muted bg-primary text-white hover:bg-primary/90 group hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10 hover:scale-105">
+          <Plus className="w-4 h-4 mr-1 transition-transform group-hover:scale-110" /> {isPdr ? "Gönderi / Duyuru" : "Soru Sor"}
+        </Button>
+        
+        <Dialog open={openAsk} onOpenChange={(open) => { setOpenAsk(open); if(!open) { setIsAnnouncement(false); } }}>
           <DialogContent className="rounded-2xl">
             <DialogHeader>
-              <DialogTitle className="font-display">Yeni Soru Sor</DialogTitle>
+              <DialogTitle className="font-display">{isPdr ? "Yeni Gönderi Oluştur" : "Yeni Soru Sor"}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
-              <Select value={newPostCategory} onValueChange={setNewPostCategory}>
-                <SelectTrigger className="rounded-xl border-primary/50 ring-primary/50 hover:ring-primary/75">
-                  <SelectValue placeholder="Kategori seç" />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.slice(1).map((c) => (
-                    <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              
+              {/* PDR İSE ŞALTER EN ÜSTTE GÖSTERİLİR */}
+              {isPdr && (
+                <div className="flex items-center justify-between p-3 bg-primary/5 rounded-xl border border-primary/20">
+                  <div className="space-y-0.5">
+                    <label className="text-sm font-bold text-primary flex items-center gap-2">
+                      <Megaphone className="w-4 h-4" /> Duyuru Olarak Paylaş
+                    </label>
+                    <p className="text-[10px] text-muted-foreground">Bu seçenek gönderiyi en üste sabitler ve renkli gösterir.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsAnnouncement(!isAnnouncement)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background ${isAnnouncement ? 'bg-primary' : 'bg-input'}`}
+                  >
+                    <span className={`pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform ${isAnnouncement ? 'translate-x-5' : 'translate-x-0'}`} />
+                  </button>
+                </div>
+              )}
+
+              {/* DUYURU SEÇİLMEDİYSE KATEGORİ GÖSTERİLİR */}
+              {!isAnnouncement && (
+                <Select value={newPostCategory} onValueChange={setNewPostCategory}>
+                  <SelectTrigger className="rounded-xl border-primary/50 ring-primary/50 hover:ring-primary/75">
+                    <SelectValue placeholder="Kategori seç" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.slice(1).map((c) => ( // İlk sıradaki "Tümü" seçeneğini gizler
+                      <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              
               <textarea
                 className="w-full rounded-xl border-primary/50 ring-primary/50 hover:ring-primary/75 border border-input bg-background p-3 text-sm resize-none h-32 focus:outline-none focus:ring-2 focus:ring-ring"
-                placeholder="Sorunuzu yazın (En az 10 karakter)..."
+                placeholder={isAnnouncement ? "Duyuru metnini buraya yazın..." : "Sorunuzu yazın (En az 10 karakter)..."}
                 value={newPostContent}
-                onChange={(e) => setNewPostContent(e.target.value)}
+                onChange={(e: any) => setNewPostContent(e.target.value)}
                 disabled={isSubmitting}
               />
-              <p className="text-xs text-muted-foreground">🔒 Kimliğin gizli kalacak. Sadece bölümün ve sınıfın görünecek.</p>
-              <Button variant="hero" className="w-full rounded-2xl p-3 border-muted bg-primary text-white hover:bg-primary/90 group hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-0.5" onClick={handleCreatePost} disabled={isSubmitting}>
+              
+              {!isPdr && (
+                <p className="text-xs text-muted-foreground">🔒 Kimliğin gizli kalacak. Sadece bölümün ve sınıfın görünecek.</p>
+              )}
+              
+              <Button className="w-full rounded-2xl p-3 border-muted bg-primary text-white hover:bg-primary/90 group hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-0.5" onClick={handleCreatePost} disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                Gönder
+                {isAnnouncement ? "Duyuruyu Yayınla" : "Gönder"}
               </Button>
             </div>
           </DialogContent>
         </Dialog>
       </div>
 
+      {/* Arama ve Filtreleme */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
           placeholder="İçeriklerde ara..."
           className="pl-10 rounded-xl border-primary/50 ring-primary/50 hover:ring-primary/75"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e: any) => setSearch(e.target.value)}
         />
       </div>
-      
 
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex gap-2 flex-wrap">
@@ -401,7 +518,7 @@ export default function ForumPage() {
         </div>
 
         <Select value={sortBy} onValueChange={setSortBy}>
-          <SelectTrigger className="w-[115x] text-left rounded-xl border-primary/20 ring-primary/50 hover:ring-primary/75 hover:border-primary/50 bg-background">
+          <SelectTrigger className="w-[115px] text-left rounded-xl border-primary/20 ring-primary/50 hover:ring-primary/75 hover:border-primary/50 bg-background">
             <SelectValue placeholder="Sıralama" />
           </SelectTrigger>
           <SelectContent className="rounded-xl">
@@ -411,68 +528,110 @@ export default function ForumPage() {
         </Select>
       </div>
 
+      {/* Post Listesi */}
       <div className="space-y-4">
         {isLoading ? (
           <div className="flex justify-center py-10">
             <Loader2 className="w-8 h-8 animate-spin text-primary" />
           </div>
-        ) : posts.length === 0 ? (
+        ) : sortedAndGroupedPosts.length === 0 ? (
           <div className="text-center py-10 text-muted-foreground">
             {search || selectedCategory !== "all" 
               ? "Bu kriterlere uygun gönderi bulunamadı." 
               : "Henüz gönderi yok. İlk soran sen ol!"}
           </div>
         ) : (
-          posts.map((post) => (
-            <motion.div
-              key={post.id}
-              className={`glass-card rounded-2xl p-5 ${post.author_department.includes("PDR") ? "border-l-4 border-l-primary" : ""}`}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-            >
-              <div className="flex items-start gap-4">
-                <div className="flex flex-col items-center gap-1">
-                  <button 
-                    onClick={() => handleUpvote(post.id)}
-                    className={`transition-colors ${post.is_upvoted_by_user ? "text-primary" : "text-muted-foreground hover:text-primary"}`}
-                  >
-                  <ArrowUp className="w-5 h-5" fill="none" />
-                  </button>
-                  <span className={`text-sm font-bold ${post.is_upvoted_by_user ? "text-primary" : "text-foreground"}`}>
-                    {post.upvote_count}
-                  </span>
-                </div>
-                
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Badge variant="secondary" className="text-xs rounded-full">
-                      {getCategoryLabel(post.category)}
-                    </Badge>
-                    {post.author_department.includes("PDR") && <Badge className="bg-primary/15 text-primary text-xs rounded-full">PDR</Badge>}
-                  </div>
-                  <p className="text-foreground leading-relaxed mb-3">{post.content}</p>
-                  <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground/80">{post.author_department}</span>
-                    <span>{formatTime(post.created_at)}</span>
+          sortedAndGroupedPosts.map((post) => {
+            const isDuyuru = post.is_pdr_announcement;
+
+            return (
+              <motion.div
+                key={post.id}
+                className={`rounded-2xl p-5 transition-all ${
+                  isDuyuru 
+                    ? "bg-primary/10 border-2 border-primary shadow-lg shadow-primary/10" 
+                    : "glass-card border-l-4 border-l-transparent hover:border-l-primary"
+                }`}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+              >
+                <div className="flex items-start gap-4">
+                  
+                  {/* SADECE ÖĞRENCİ POSTLARI İÇİN UPVOTE GÖSTER */}
+                  {!isDuyuru && (
+                    <div className="flex flex-col items-center gap-1">
+                      <button 
+                        onClick={() => handleUpvote(post.id)}
+                        className={`transition-colors ${post.is_upvoted_by_user ? "text-primary" : "text-muted-foreground hover:text-primary"}`}
+                      >
+                      <ArrowUp className="w-5 h-5" fill="none" />
+                      </button>
+                      <span className={`text-sm font-bold ${post.is_upvoted_by_user ? "text-primary" : "text-foreground"}`}>
+                        {post.upvote_count}
+                      </span>
+                    </div>
+                  )}
+                  
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-2 flex-wrap">
+                      {isDuyuru && (
+                        <Badge className="bg-primary text-primary-foreground text-xs rounded-full flex items-center gap-1">
+                          <Megaphone className="w-3 h-3" /> Duyuru
+                        </Badge>
+                      )}
+                      
+                      {/* EĞER KATEGORİ VARSA GÖSTER */}
+                      {!isDuyuru && post.category && (
+                        <Badge variant="secondary" className="text-xs rounded-full">
+                          {getCategoryLabel(post.category)}
+                        </Badge>
+                      )}
+                    </div>
                     
-                    <button 
-                      onClick={() => openComments(post.id)}
-                      className="flex items-center gap-1 hover:text-primary transition-colors"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" /> {post.comment_count} Yorum
-                    </button>
+                    <p className={`${isDuyuru ? "text-foreground font-semibold text-base" : "text-foreground"} leading-relaxed mb-3`}>
+                      {post.content}
+                    </p>
                     
-                    <button 
-                      onClick={() => openReport(post.id)}
-                      className="flex items-center gap-1 hover:text-emergency transition-colors ml-auto"
-                    >
-                      <Flag className="w-3.5 h-3.5" /> Bildir
-                    </button>
+                    <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                      <span className={`font-medium ${isDuyuru ? "text-primary font-bold" : "text-foreground/80"}`}>
+                        {isDuyuru ? "KampüsDestek PDR" : post.author_department}
+                      </span>
+                      <span>{formatTime(post.created_at)}</span>
+                      
+                      {/* SADECE ÖĞRENCİ POSTLARI İÇİN YORUM VE ŞİKAYET GÖSTER */}
+                      {!isDuyuru && (
+                        <>
+                          <button 
+                            onClick={() => openComments(post.id)}
+                            className="flex items-center gap-1 hover:text-primary transition-colors"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" /> {post.comment_count} Yorum
+                          </button>
+                          
+                          <button 
+                            onClick={() => openReport(post.id)}
+                            className="flex items-center gap-1 hover:text-emergency transition-colors ml-auto"
+                          >
+                            <Flag className="w-3.5 h-3.5" /> Bildir
+                          </button>
+                        </>
+                      )}
+
+                      {/* SADECE PDR KENDİ DUYURUSUNU SİLEBİLİR */}
+                      {isPdr && isDuyuru && (
+                        <button 
+                          onClick={() => openDeleteModal(post.id)}
+                          className="flex items-center gap-1 hover:text-emergency transition-colors ml-auto text-emergency/70"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Sil
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </motion.div>
-          ))
+              </motion.div>
+            );
+          })
         )}
       </div>
     </div>

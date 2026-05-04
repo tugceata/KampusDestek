@@ -8,7 +8,6 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import PdrMotivationManager from "./pages/dashboard/PDR_dashboard/PdrMotivationManager";
 import PdrBlogManager from "./pages/dashboard/PDR_dashboard/PdrBlogManager";
-import PdrAlerts from "./pages/dashboard/PDR_dashboard/PdrAlerts";
 import PdrDashboard from "./pages/dashboard/PDR_dashboard/PdrDashboard";
 import Index from "./pages/Index";
 import LoginPage from "./pages/LoginPage";
@@ -58,8 +57,8 @@ const App = () => (
           <Route element={<ProtectedRoute allowedRoles={["pdr_uzmani", "admin"]} />}>
             <Route path="/pdr-dashboard" element={<DashboardLayout />}>
               <Route index element={<PdrDashboard />} />
+              <Route path="forum" element={<ForumPage />} />
               <Route path="blog" element={<PdrBlogManager />} />
-              <Route path="alerts" element={<PdrAlerts />} />
               <Route path="motivation" element={<PdrMotivationManager />} />
             </Route>
           </Route>

@@ -68,7 +68,8 @@ export default function PdrBlogManager() {
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
   const [content, setContent] = useState("");
-  const [isPublished, setIsPublished] = useState(true);
+  // Güvenlik için default olarak Taslak (false) başlasın
+  const [isPublished, setIsPublished] = useState(false); 
 
   const { toast } = useToast();
 
@@ -109,7 +110,7 @@ export default function PdrBlogManager() {
       setTitle("");
       setCategory("");
       setContent("");
-      setIsPublished(true);
+      setIsPublished(false); // Yeni yazılar hep taslak olarak başlasın
       setIsModalOpen(true);
     }
   };
@@ -191,6 +192,17 @@ export default function PdrBlogManager() {
     }
   };
 
+  // Tarih renderlama için güvenli yardımcı fonksiyon
+  const renderDate = (post: any) => {
+    if (post.is_published && post.published_at) {
+      return `Yayınlanma: ${new Date(post.published_at).toLocaleDateString("tr-TR")}`;
+    }
+    if (post.created_at) {
+      return `Oluşturulma: ${new Date(post.created_at).toLocaleDateString("tr-TR")}`;
+    }
+    return "Taslak Aşamasında"; // Backend tarih göndermezse çökmesini engeller
+  };
+
   return (
     <div className="max-w-5xl mx-auto space-y-6 relative">
       <AnimatePresence mode="wait">
@@ -247,7 +259,7 @@ export default function PdrBlogManager() {
                         )}
                       </div>
                       <h3 className={`font-bold text-lg line-clamp-2 mt-2 group-hover:text-primary transition-colors ${!post.is_published && "text-muted-foreground"}`}>{post.title}</h3>
-                      <p className="text-xs text-muted-foreground mt-2">Oluşturulma: {new Date(post.published_at || post.created_at).toLocaleDateString("tr-TR")}</p>
+                      <p className="text-xs text-muted-foreground mt-2">{renderDate(post)}</p>
                     </div>
                     
                     <div className="flex items-center gap-2 mt-6 pt-4 border-t border-border/50">
@@ -320,7 +332,7 @@ export default function PdrBlogManager() {
                   <span>•</span>
                   <div className="flex items-center gap-2">
                     <Calendar className="w-4 h-4" />
-                    <span>{new Date(previewPost.published_at || previewPost.created_at).toLocaleDateString("tr-TR", { year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                    <span>{renderDate(previewPost).replace("Yayınlanma: ", "").replace("Oluşturulma: ", "")}</span>
                   </div>
                 </div>
               </div>

@@ -235,7 +235,7 @@ export default function DashboardHome() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="max-w-5xl mx-auto space-y-6 outline-none">
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         <h1 className="font-display text-2xl font-bold text-foreground">Merhaba! 👋</h1>
         <p className="text-muted-foreground text-sm">{today}</p>
@@ -351,9 +351,10 @@ export default function DashboardHome() {
           transition={{ delay: 0.3 }}
         >
           <h2 className="font-display font-bold text-lg text-foreground mb-4">Haftalık Mood</h2>
-          <div className="flex-1 min-h-[200px]">
-            <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={weeklyChartData} margin={{ top: 20, right: 10, left: 0, bottom: 0 }}>
+          {/* SİYAH ÇERÇEVEYİ YOK EDEN SİHİRLİ KOD BURAYA EKLENDİ */}
+          <div className="flex-1 min-h-[200px] outline-none [&_.recharts-wrapper]:!outline-none [&_.recharts-surface]:!outline-none [&_svg]:!outline-none">
+            <ResponsiveContainer width="100%" height={250} className="!outline-none" style={{ outline: 'none' }}>
+              <BarChart data={weeklyChartData} margin={{ top: 20, right: 10, left: 0, bottom: 0 }} style={{ outline: 'none', userSelect: 'none' }} className="!outline-none">
                 <XAxis 
                   dataKey="day" 
                   axisLine={false} 

@@ -13,16 +13,24 @@ import {
   Pie, 
   Cell, 
   LineChart, 
-  Line, 
+  Line,
+  BarChart, 
+  Bar,
   XAxis, 
   YAxis, 
   CartesianGrid, 
   Tooltip as RechartsTooltip, 
-  ResponsiveContainer 
+  ResponsiveContainer,
+  Legend,
+  Radar, 
+  RadarChart, 
+  PolarGrid, 
+  PolarAngleAxis, 
+  PolarRadiusAxis
 } from "recharts";
 import { useToast } from "@/hooks/use-toast";
 
-// API URL'imiz
+// API URL
 const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 // Mood (Ruh Hali) değerlerini Türkçe ve renklere çeviren yardımcılar
@@ -35,17 +43,31 @@ const moodLabels: Record<number, string> = {
 };
 
 const moodColors: Record<number, string> = {
-  1: "#ef4444", // Kırmızı (Emergency)
-  2: "#f97316", // Turuncu
-  3: "#eab308", // Sarı
-  4: "#84cc16", // Açık Yeşil
-  5: "#22c55e"  // Yeşil (Primary)
+  1: "#ef4444", 
+  2: "#f97316", 
+  3: "#eab308", 
+  4: "#84cc16", 
+  5: "#22c55e"  
+};
+
+// Backend'den gelen alt tireli kategori isimlerini Türkçe ve şık bir görünüme çevirir
+const categoryLabels: Record<string, string> = {
+  "sinav_stresi": "Sınav Stresi",
+  "kariyer_kaygisi": "Kariyer Kaygısı",
+  "uyum": "Uyum Sorunu",
+  "motivasyon": "Motivasyon",
+  "iliskiler": "İlişkiler",
+  "akademik_destek": "Akademik Destek",
+  "duyuru": "Duyurular"
 };
 
 export default function PdrDashboard() {
   const [stats, setStats] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+
+  // Bugünün tarihini formatlıyoruz
+  const todayStr = new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -81,54 +103,99 @@ export default function PdrDashboard() {
 
   if (!stats) return null;
 
-  // 1. GRAFİK VERİSİ HAZIRLIĞI: Mood Dağılımı (Pie Chart İçin)
-  const moodChartData = Object.entries(stats.mood_distribution_percent).map(([key, value]) => ({
-    name: moodLabels[Number(key)],
+  // 1. GRAFİK VERİSİ: Mood Dağılımı
+  const moodData = stats.mood_distribution_percent || {};
+  const moodChartData = Object.entries(moodData).map(([key, value]) => ({
+    name: `${moodLabels[Number(key)] || "Bilinmeyen"} (%${value})`,
     value: Number(value),
-    color: moodColors[Number(key)]
-  })).filter(item => item.value > 0); // Sadece verisi olanları göster
+    color: moodColors[Number(key)] || "#8884d8"
+  })).filter(item => item.value > 0);
 
-  // 2. GRAFİK VERİSİ HAZIRLIĞI: Haftalık Trend (Line Chart İçin)
-  // Backend'den gelen objeyi diziye çevirip tarihe göre sıralıyoruz
-  const trendChartData = Object.entries(stats.weekly_post_trend)
-    .map(([date, count]) => ({
-      date: new Date(date).toLocaleDateString("tr-TR", { day: "numeric", month: "short" }),
+  // 2. GRAFİK VERİSİ: Haftalık Trend 
+  const trendData = stats.weekly_post_trend || {};
+  const trendChartData = Object.entries(trendData)
+    .map(([dateString, count]) => ({
+      rawDate: new Date(dateString),
       count: Number(count)
     }))
-    .reverse(); // Tarihleri eskiden yeniye doğru sıralamak için
+    .sort((a, b) => b.rawDate.getTime() - a.rawDate.getTime())
+    .map(item => ({
+      date: item.rawDate.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }),
+      count: item.count
+    }));
+
+  const maxPostCount = trendChartData.length > 0 ? Math.max(...trendChartData.map(d => d.count)) : 0;
+  const yAxisMax = maxPostCount < 20 ? 20 : maxPostCount + 5;
+
+  // 3. BAR VE RADAR GRAFİK VERİLERİ (Bölüm ve Sınıf)
+  const departmentMoods = stats.department_moods || [];
+  const gradeMoods = stats.grade_moods || [];
+
+  const rawCategory = stats.top_forum_category;
+  const displayCategory = rawCategory ? (categoryLabels[rawCategory] || rawCategory) : "-";
+
+  // --- Özel Çizim Fonksiyonları ---
+  const renderCustomAxisTick = ({ x, y, payload }: any) => {
+    const isToday = payload.value === todayStr;
+    return (
+      <text 
+        x={x} 
+        y={y + 15} 
+        textAnchor="middle" 
+        fill={isToday ? "#7c3aed" : "#64748b"} 
+        fontWeight={isToday ? "bold" : "normal"} 
+        fontSize={isToday ? 14 : 12} 
+        style={{ userSelect: "none" }}
+      >
+        {payload.value}
+      </text>
+    );
+  };
+
+  const renderCustomDot = (props: any) => {
+    const { cx, cy, payload } = props;
+    const isToday = payload.date === todayStr;
+    return (
+      <circle
+        key={`dot-${payload.date}`}
+        cx={cx}
+        cy={cy}
+        r={isToday ? 6 : 4} 
+        fill="#7c3aed" 
+        stroke="none"
+      />
+    );
+  };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8">
+    <div className="max-w-6xl mx-auto space-y-8 outline-none">
       
       {/* BAŞLIK */}
       <div>
         <h1 className="font-display text-3xl font-bold text-foreground">Genel İstatistikler</h1>
-        <p className="text-muted-foreground mt-1">Öğrencilerin genel psikolojik durumu ve platform aktivitesi (Anonim Veri)</p>
+        <p className="text-muted-foreground mt-1">Öğrencilerin genel psikolojik durumu ve platform aktivitesi (Tamamen Anonim Veri)</p>
       </div>
 
-      {/* KPI KARTLARI (ÖZET) */}
+      {/* KPI KARTLARI */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        {/* Kriz Uyarısı Kartı - Dikkat Çekici (Kırmızı) */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card rounded-2xl p-6 border-l-4 border-l-emergency relative overflow-hidden group">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card rounded-2xl p-6 border-l-4 border-l-emergency relative overflow-hidden group hover:border-l-emergency/80 transition-colors">
           <div className="absolute -right-4 -top-4 bg-emergency/10 w-24 h-24 rounded-full blur-xl group-hover:bg-emergency/20 transition-all"></div>
-          <div className="flex justify-between items-start">
+          <div className="flex justify-between items-start relative z-10">
             <div>
-              <p className="text-sm font-medium text-muted-foreground mb-1">Aktif Kriz Uyarıları</p>
-              <h3 className="text-3xl font-bold text-emergency">{stats.active_crisis_alerts}</h3>
+              <p className="text-[13px] font-bold text-emergency mb-1">7+ Gün Olumsuz Mood</p>
+              <h3 className="text-3xl font-bold text-foreground">{stats.active_crisis_alerts || 0}</h3>
             </div>
-            <div className="p-3 bg-emergency/10 rounded-xl">
+            <div className="p-3 bg-emergency/10 rounded-xl shadow-sm">
               <AlertTriangle className="w-6 h-6 text-emergency" />
             </div>
           </div>
         </motion.div>
 
-        {/* Diğer Kartlar */}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="glass-card rounded-2xl p-6 hover:border-primary/50 transition-colors">
           <div className="flex justify-between items-start">
             <div>
-              <p className="text-sm font-medium text-muted-foreground mb-1">Toplam Öğrenci</p>
-              <h3 className="text-3xl font-bold text-foreground">{stats.total_students}</h3>
+              <p className="text-sm font-medium text-muted-foreground mb-1">Kayıtlı Öğrenci</p>
+              <h3 className="text-3xl font-bold text-foreground">{stats.total_students || 0}</h3>
             </div>
             <div className="p-3 bg-primary/10 rounded-xl">
               <Users className="w-6 h-6 text-primary" />
@@ -139,8 +206,8 @@ export default function PdrDashboard() {
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="glass-card rounded-2xl p-6 hover:border-primary/50 transition-colors">
           <div className="flex justify-between items-start">
             <div>
-              <p className="text-sm font-medium text-muted-foreground mb-1">Aktif Kullanıcı (7 Gün)</p>
-              <h3 className="text-3xl font-bold text-foreground">{stats.active_users_last_7_days}</h3>
+              <p className="text-sm font-medium text-muted-foreground mb-1">Aktif Kullanıcı (Son 7 Gün)</p>
+              <h3 className="text-3xl font-bold text-foreground">{stats.active_users_last_7_days || 0}</h3>
             </div>
             <div className="p-3 bg-primary/10 rounded-xl">
               <Activity className="w-6 h-6 text-primary" />
@@ -150,79 +217,164 @@ export default function PdrDashboard() {
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="glass-card rounded-2xl p-6 hover:border-primary/50 transition-colors">
           <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground mb-1">Trend Kategori</p>
-              <h3 className="text-lg font-bold text-foreground mt-2 truncate w-32" title={stats.top_forum_category}>
-                {stats.top_forum_category}
+            <div className="w-full pr-2">
+              <p className="text-sm font-medium text-muted-foreground mb-1">En Çok Kullanılan Kategori</p>
+              <h3 className="text-base font-bold text-foreground mt-2 line-clamp-2" title={displayCategory}>
+                {displayCategory}
               </h3>
             </div>
-            <div className="p-3 bg-primary/10 rounded-xl">
+            <div className="p-3 bg-primary/10 rounded-xl flex-shrink-0">
               <MessageSquare className="w-6 h-6 text-primary" />
             </div>
           </div>
         </motion.div>
       </div>
 
-      {/* GRAFİKLER BÖLÜMÜ */}
+      {/* GRAFİKLER BÖLÜMÜ - SATIR 1 */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
-        {/* Sol Grafik: Pasta Grafik (Mood Dağılımı) */}
-        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.4 }} className="glass-card rounded-2xl p-6">
-          <h3 className="text-lg font-display font-bold mb-6">Genel Ruh Hali Dağılımı (%)</h3>
+        {/* Sol Grafik: Pasta Grafik */}
+        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.4 }} className="glass-card rounded-2xl p-6 select-none">
+          <h3 className="text-lg font-display font-bold mb-6 text-foreground">Genel Ruh Hali Dağılımı (%)</h3>
           {moodChartData.length > 0 ? (
-            <div className="h-[300px] w-full">
+            <div className="h-[320px] w-full outline-none [&_.recharts-wrapper]:!outline-none [&_.recharts-surface]:!outline-none [&_svg]:!outline-none">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
+                <PieChart style={{ userSelect: 'none' }}>
                   <Pie
                     data={moodChartData}
                     cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={100}
-                    paddingAngle={5}
+                    cy="45%"
+                    innerRadius={80}
+                    outerRadius={110}
+                    paddingAngle={0} 
                     dataKey="value"
-                    label={({ name, percent }: any) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    stroke="none"
+                    startAngle={90} 
+                    endAngle={-270} 
                   >
                     {moodChartData.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
                   </Pie>
-                  <RechartsTooltip 
-                    formatter={(value: any) => [`%${value}`, 'Oran']}
-                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                  <Legend 
+                    verticalAlign="bottom" 
+                    height={36} 
+                    iconType="circle" 
+                    wrapperStyle={{ fontSize: '14px', userSelect: 'none' }}
                   />
                 </PieChart>
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="h-[300px] flex items-center justify-center text-muted-foreground">Yeterli veri yok</div>
+            <div className="h-[300px] flex items-center justify-center text-muted-foreground">Yeterli veri bulunamadı.</div>
           )}
         </motion.div>
 
-        {/* Sağ Grafik: Çizgi Grafik (Forum Aktivitesi) */}
-        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.5 }} className="glass-card rounded-2xl p-6">
-          <h3 className="text-lg font-display font-bold mb-6">Haftalık Forum Aktivitesi</h3>
-          <div className="h-[300px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={trendChartData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
-                <RechartsTooltip 
-                  contentStyle={{ borderRadius: '12px', backgroundColor: 'hsl(var(--background))', borderColor: 'hsl(var(--border))' }}
-                />
-                <Line 
-                  type="monotone" 
-                  dataKey="count" 
-                  name="Gönderi Sayısı" 
-                  stroke="hsl(var(--primary))" 
-                  strokeWidth={3}
-                  dot={{ r: 4, strokeWidth: 2 }}
-                  activeDot={{ r: 6 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+        {/* Sağ Grafik: Çizgi Grafik */}
+        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.5 }} className="glass-card rounded-2xl p-6 select-none">
+          <h3 className="text-lg font-display font-bold mb-6 text-foreground">Haftalık Forum Gönderi Trendi</h3>
+          {trendChartData.length > 0 ? (
+            <div className="h-[320px] w-full outline-none [&_.recharts-wrapper]:!outline-none [&_.recharts-surface]:!outline-none [&_svg]:!outline-none">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={trendChartData} margin={{ top: 20, right: 30, bottom: 20, left: 0 }} style={{ userSelect: 'none' }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#7c3aed" strokeOpacity={0.15} />
+                  <XAxis 
+                    dataKey="date" 
+                    stroke="#64748b" 
+                    tickLine={false} 
+                    axisLine={false} 
+                    tick={renderCustomAxisTick} 
+                  />
+                  <YAxis 
+                    domain={[0, yAxisMax]} 
+                    stroke="#64748b" 
+                    fontSize={12} 
+                    tickLine={false} 
+                    axisLine={false} 
+                    allowDecimals={false} 
+                    width={60} 
+                    tickMargin={20} 
+                  />
+                  <RechartsTooltip 
+                    contentStyle={{ borderRadius: '12px', backgroundColor: '#ffffff', borderColor: '#e2e8f0', color: '#0f172a' }}
+                    cursor={{ stroke: '#7c3aed', strokeOpacity: 0.3, strokeWidth: 2, strokeDasharray: '5 5' }} 
+                  />
+                  <Line 
+                    type="monotone" 
+                    dataKey="count" 
+                    name="Gönderi Sayısı" 
+                    stroke="#7c3aed" 
+                    strokeWidth={3}
+                    dot={renderCustomDot} 
+                    activeDot={{ r: 8, strokeWidth: 0, fill: "#7c3aed" }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="h-[300px] flex items-center justify-center text-muted-foreground">Yeterli veri bulunamadı.</div>
+          )}
+        </motion.div>
+      </div>
+
+      {/* İKİ FARKLI GRAFİK TÜRÜ - SATIR 2 */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        {/* Sol Grafik: Bölümlere Göre Ruh Hali (BAR CHART) */}
+        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.6 }} className="glass-card rounded-2xl p-6 select-none">
+          <h3 className="text-lg font-display font-bold mb-6 text-foreground">Bölüm Bazlı Ruh Hali (Ortalama)</h3>
+          {departmentMoods.length > 0 ? (
+            <div className="h-[320px] w-full outline-none [&_.recharts-wrapper]:!outline-none [&_.recharts-surface]:!outline-none [&_svg]:!outline-none">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={departmentMoods} margin={{ top: 20, right: 30, bottom: 20, left: 0 }} style={{ userSelect: 'none' }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#7c3aed" strokeOpacity={0.15} />
+                  <XAxis dataKey="name" stroke="#64748b" tickLine={false} axisLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                  <YAxis domain={[0, 5]} stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} width={40} tickMargin={10} />
+                  <RechartsTooltip 
+                    contentStyle={{ borderRadius: '12px', backgroundColor: '#ffffff', borderColor: '#e2e8f0', color: '#0f172a' }}
+                    cursor={{ fill: '#7c3aed', opacity: 0.1 }} 
+                  />
+                  <Bar dataKey="average_mood" name="Ortalama Mood" fill="#7c3aed" radius={[6, 6, 0, 0]} maxBarSize={50} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="h-[300px] flex items-center justify-center text-muted-foreground text-center px-4">
+              Henüz bölümlerden yeterli ruh hali verisi toplanmadı.
+            </div>
+          )}
+        </motion.div>
+
+        {/* Sağ Grafik: Sınıflara Göre Ruh Hali (RADAR CHART - İÇİNDE SAYI YOK) */}
+        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.7 }} className="glass-card rounded-2xl p-6 select-none">
+          <h3 className="text-lg font-display font-bold mb-6 text-foreground">Sınıf Bazlı Ruh Hali (Ortalama)</h3>
+          {gradeMoods.length > 0 ? (
+            <div className="h-[320px] w-full outline-none [&_.recharts-wrapper]:!outline-none [&_.recharts-surface]:!outline-none [&_svg]:!outline-none">
+              <ResponsiveContainer width="100%" height="100%">
+                <RadarChart cx="50%" cy="50%" outerRadius="70%" data={gradeMoods} style={{ userSelect: 'none' }}>
+                  <PolarGrid stroke="#7c3aed" strokeOpacity={0.2} />
+                  <PolarAngleAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 12 }} />
+                  {/* tick={false} ekleyerek içindeki 0, 2, 4, 5 gibi sayıları tamamen gizledik */}
+                  <PolarRadiusAxis angle={30} domain={[0, 5]} tick={false} axisLine={false} />
+                  <Radar 
+                    name="Ortalama Mood" 
+                    dataKey="average_mood" 
+                    stroke="#7c3aed" 
+                    strokeWidth={2} 
+                    fill="#7c3aed" 
+                    fillOpacity={0.4} 
+                  />
+                  <RechartsTooltip 
+                    contentStyle={{ borderRadius: '12px', backgroundColor: '#ffffff', borderColor: '#e2e8f0', color: '#0f172a' }}
+                  />
+                </RadarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="h-[300px] flex items-center justify-center text-muted-foreground text-center px-4">
+              Henüz sınıflardan yeterli ruh hali verisi toplanmadı.
+            </div>
+          )}
         </motion.div>
 
       </div>
