@@ -7,7 +7,7 @@ anonim veriler sunan endpoint'ler. Bireysel veri gösterilmez.
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.models import db, User, UserRole, MoodEntry, ForumPost, CrisisAlert, IdentityRequest
+from app.models import db, User, UserRole, MoodEntry, ForumPost, CrisisAlert, IdentityRequest, IdentityRequestStatus
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import func
 
@@ -128,15 +128,14 @@ def create_identity_request():
         return jsonify({"error": "Gönderi bulunamadı."}), 404
 
     # Daha önce aynı post için beklemede olan veya onaylanmış bir talep var mı?
-    existing_request = IdentityRequest.query.filter_by(requested_by=current_user_id, post_id=post_id).first()
-    if existing_request and existing_request.status != "reddedildi":
+    existing_request = IdentityRequest.query.filter_by(pdr_id=current_user_id, post_id=post_id).first()
+    if existing_request and existing_request.status != IdentityRequestStatus.rejected:
         return jsonify({"error": "Bu gönderi için zaten aktif bir kimlik talebiniz bulunuyor."}), 400
 
     new_request = IdentityRequest(
-        requested_by=current_user_id,
+        pdr_id=current_user_id,
         post_id=post_id,
-        reason=reason.strip(),
-        status="beklemede"
+        reason=reason.strip()
     )
 
     db.session.add(new_request)
@@ -158,7 +157,7 @@ def get_pdr_identity_requests():
     if error_response:
         return error_response
 
-    requests = IdentityRequest.query.filter_by(requested_by=current_user_id).order_by(IdentityRequest.created_at.desc()).all()
+    requests = IdentityRequest.query.filter_by(pdr_id=current_user_id).order_by(IdentityRequest.created_at.desc()).all()
     
     results = []
     for req in requests:
@@ -166,13 +165,13 @@ def get_pdr_identity_requests():
             "id": req.id,
             "post_id": req.post_id,
             "reason": req.reason,
-            "status": req.status,
+            "status": req.status.value,
             "created_at": req.created_at.isoformat() if req.created_at else None,
             "reviewed_at": req.reviewed_at.isoformat() if req.reviewed_at else None
         }
 
         # Eğer onaylanmışsa, öğrencinin bilgilerini ekle
-        if req.status == "onaylandi":
+        if req.status == IdentityRequestStatus.approved:
             post = req.post
             if post and post.user:
                 student = post.user
