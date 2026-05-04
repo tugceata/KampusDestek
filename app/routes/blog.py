@@ -26,7 +26,8 @@ def _pdr_required(current_user_id: int):
     if not user:
         return jsonify({"error": "Kullanıcı bulunamadı."}), 403
         
-    if user.role not in (UserRole.pdr_uzmani, UserRole.admin):
+    user_role = getattr(user.role, 'value', user.role)
+    if user_role not in (UserRole.pdr_uzmani.value, UserRole.admin.value, "pdr_uzmani", "admin"):
         return jsonify({"error": "Bu işlem yalnızca PDR uzmanları tarafından gerçekleştirilebilir."}), 403
     return None
 
@@ -89,8 +90,10 @@ def list_blog_posts():
 
     current_user_id = int(get_jwt_identity())
     user = User.query.get(current_user_id)
+    user_role = getattr(user.role, 'value', user.role) if user else None
+
     # PDR Uzmanı veya Admin ise kendi taslaklarını da görebilsin
-    if user and user.role in (UserRole.pdr_uzmani, UserRole.admin):
+    if user_role in (UserRole.pdr_uzmani.value, UserRole.admin.value, "pdr_uzmani", "admin"):
         query = BlogPost.query.filter(
             db.and_(
                 BlogPost.is_deleted == False,
@@ -111,9 +114,15 @@ def list_blog_posts():
 
     items = []
     for post in paginated.items:
-        data = _serialize_post(post)
-        data["author_label"] = "PDR Uzmanı" # Frontend için özel etiket
-        items.append(data)
+        items.append({
+            "id": post.id,
+            "title": post.title,
+            "slug": post.slug,
+            "category": post.category,
+            "author_label": "PDR Uzmanı",
+            "is_published": post.is_published,
+            "published_at": post.published_at.isoformat() if post.published_at else None,
+        })
 
     return jsonify({
         "items": items,
@@ -318,8 +327,6 @@ def delete_blog_post(post_id):
         return jsonify({"error": "Bu yazıyı silme yetkiniz yok."}), 403
 
     post.is_deleted = True
-    # Slug'ı boşa çıkar (çakışma olmaması için sonuna timestamp ekle)
-    post.slug = f"{post.slug}-deleted-{int(datetime.now(timezone.utc).timestamp())}"
     db.session.commit()
 
     return jsonify({"message": "Blog yazısı başarıyla silindi."}), 200

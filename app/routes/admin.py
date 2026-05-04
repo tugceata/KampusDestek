@@ -7,7 +7,7 @@ içerikleri görüntülemesi ve yönetmesi için kullanılır.
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.models import db, User, UserRole, ForumPost, Report, IdentityRequest, AdminAccessLog, Warning
+from app.models import db, User, UserRole, ForumPost, Report, IdentityRequest, IdentityRequestStatus, AdminAccessLog, Warning
 from datetime import datetime, timezone
 
 admin_bp = Blueprint('admin', __name__)
@@ -88,10 +88,10 @@ def get_identity_requests():
     for req in requests:
         results.append({
             "id": req.id,
-            "requested_by": req.requested_by,
+            "pdr_id": req.pdr_id,
             "post_id": req.post_id,
             "reason": req.reason,
-            "status": req.status,
+            "status": req.status.value,
             "created_at": req.created_at.isoformat() if req.created_at else None,
             "reviewed_at": req.reviewed_at.isoformat() if req.reviewed_at else None,
             "reviewed_by": req.reviewed_by
@@ -124,16 +124,16 @@ def review_identity_request(request_id):
     if not req:
         return jsonify({"error": "Talep bulunamadı."}), 404
 
-    if req.status != "beklemede":
+    if req.status != IdentityRequestStatus.pending:
         return jsonify({"error": "Bu talep zaten değerlendirilmiş."}), 400
 
-    req.status = "onaylandi" if action == 'approve' else "reddedildi"
+    req.status = IdentityRequestStatus.approved if action == 'approve' else IdentityRequestStatus.rejected
     req.reviewed_at = datetime.now(timezone.utc)
     req.reviewed_by = current_user_id
 
     db.session.commit()
 
-    if req.status == "onaylandi":
+    if req.status == IdentityRequestStatus.approved:
         return jsonify({"message": "Talep onaylandı, öğrenci kimliği PDR'ye açıldı."}), 200
     else:
         return jsonify({"message": "Talep reddedildi."}), 200
@@ -181,7 +181,7 @@ def delete_hidden_post(post_id):
     if not post:
         return jsonify({"error": "Gönderi bulunamadı."}), 404
 
-    post.is_deleted = True
+    db.session.delete(post)
     db.session.commit()
 
     return jsonify({"message": "Gönderi kalıcı olarak silindi."}), 200
@@ -219,7 +219,6 @@ def reveal_identity(post_id):
     # Log the access
     access_log = AdminAccessLog(
         admin_id=current_user_id,
-        target_user_id=student.id,
         post_id=post.id,
         reason=reason.strip()
     )
