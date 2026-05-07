@@ -1,6 +1,5 @@
 """
 KampusDestek - Admin / Yönetim İşlemleri
-=========================================
 Admin rolündeki kullanıcıların şikayet edilen
 içerikleri görüntülemesi ve yönetmesi için kullanılır.
 """
@@ -26,8 +25,7 @@ def _admin_required(current_user_id: int):
 def get_reports():
     """
     Şikayet edilerek otomatik gizlenmiş tüm forum gönderilerini listeler.
-    Her gönderi için toplam şikayet sayısını ve hangi kategori
-    şikayet edildiğini ekrana getirir.
+    Her gönderi için toplam şikayet sayısını ve hangi kategori şikayet edildiğini ekrana getirir.
     """
     current_user_id = int(get_jwt_identity())
     
@@ -48,7 +46,7 @@ def get_reports():
         # Hangi kategoriden (spam, küfür vb.) kaç kere şikayet edildiğini sayalım
         report_categories = []
         for r in reports:
-            # Örneğin "kufur", "spam" gibi değerleri listeye ekliyoruz
+        
             if r.category:
                 report_categories.append(r.category.value)
         
@@ -104,7 +102,7 @@ def get_identity_requests():
 @jwt_required()
 def review_identity_request(request_id):
     """
-    Adminin PDR kimlik talebini onaylaması (approved) veya reddetmesi (rejected).
+    Adminin PDR kimlik talebini onaylaması veya reddetmesi
     """
     current_user_id = int(get_jwt_identity())
     
@@ -191,7 +189,7 @@ def delete_hidden_post(post_id):
 @jwt_required()
 def reveal_identity(post_id):
     """
-    Ciddi vakalarda (şiddet, intihar vb.) adminin doğrudan öğrenci kimliğine erişmesini sağlar.
+    Ciddi vakalarda adminin doğrudan öğrenci kimliğine erişmesini sağlar.
     Erişim AdminAccessLog tablosuna kaydedilir.
     Sebep belirtmek (min 10 karakter) zorunludur.
     """
@@ -267,6 +265,37 @@ def warn_user(user_id):
         reason=reason.strip()
     )
     db.session.add(warning)
+
+    # 3+ uyarı otomatik ban mantığı
+    warning_count = Warning.query.filter_by(user_id=target_user.id).count()
+    if warning_count + 1 >= 3:
+        target_user.is_banned = True
+
     db.session.commit()
 
+    if target_user.is_banned:
+        return jsonify({"message": "Uyarı eklendi. Kullanıcı 3 uyarı sınırına ulaştığı için hesabı otomatik askıya alındı."}), 200
+
     return jsonify({"message": "Kullanıcıya başarıyla uyarı verildi."}), 200
+
+
+@admin_bp.route('/users/<int:user_id>/ban', methods=['POST'])
+@jwt_required()
+def toggle_ban_user(user_id):
+    """
+    Adminin bir kullanıcıyı manuel olarak banlamasını veya banını kaldırmasını sağlar.
+    """
+    current_user_id = int(get_jwt_identity())
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    target_user = User.query.get(user_id)
+    if not target_user:
+        return jsonify({"error": "Kullanıcı bulunamadı."}), 404
+
+    target_user.is_banned = not target_user.is_banned
+    db.session.commit()
+
+    status = "askıya alındı" if target_user.is_banned else "yeniden aktif edildi"
+    return jsonify({"message": f"Kullanıcı hesabı başarıyla {status}."}), 200
