@@ -34,6 +34,12 @@ class ForumCategory(enum.Enum):
     iliskiler = "iliskiler"
 
 
+class IdentityRequestStatus(enum.Enum):
+    beklemede = "beklemede"
+    onaylandi = "onaylandi"
+    reddedildi = "reddedildi"
+
+
 
 
 #  KİMLİK DOĞRULAMA 
@@ -279,7 +285,7 @@ class IdentityRequest(db.Model):
     post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="CASCADE"))
     requested_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
     reason = db.Column(db.String(500), nullable=False)
-    status = db.Column(db.String(20), default="beklemede")  # beklemede, onaylandi, reddedildi
+    status = db.Column(db.Enum(IdentityRequestStatus), default=IdentityRequestStatus.beklemede)
     reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     reviewed_at = db.Column(db.DateTime(timezone=True), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
