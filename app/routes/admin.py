@@ -6,8 +6,9 @@ içerikleri görüntülemesi ve yönetmesi için kullanılır.
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.models import db, User, UserRole, ForumPost, Report, IdentityRequest, AdminAccessLog, Warning
+from app.models import db, User, UserRole, ForumPost, ForumComment, Report, IdentityRequest, AdminAccessLog, Warning
 from datetime import datetime, timezone
+from sqlalchemy import func
 
 admin_bp = Blueprint('admin', __name__)
 
@@ -299,3 +300,39 @@ def toggle_ban_user(user_id):
 
     status = "askıya alındı" if target_user.is_banned else "yeniden aktif edildi"
     return jsonify({"message": f"Kullanıcı hesabı başarıyla {status}."}), 200
+
+
+@admin_bp.route('/stats', methods=['GET'])
+@jwt_required()
+def get_admin_stats():
+    """
+    Platformun genel kullanım metriklerini admin için getirir.
+    """
+    current_user_id = int(get_jwt_identity())
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    total_users = User.query.count()
+    total_posts = ForumPost.query.count()
+    total_comments = ForumComment.query.count()
+    
+    # Şikayet edilen benzersiz post sayısı
+    reported_posts_count = db.session.query(func.count(func.distinct(Report.post_id))).scalar() or 0
+    
+    banned_users_count = User.query.filter_by(is_banned=True).count()
+    
+    # Uyarı verilen benzersiz kullanıcı sayısı
+    warned_users_count = db.session.query(func.count(func.distinct(Warning.user_id))).scalar() or 0
+    
+    identity_access_log_count = AdminAccessLog.query.count()
+
+    return jsonify({
+        "total_users": total_users,
+        "total_posts": total_posts,
+        "total_comments": total_comments,
+        "reported_posts": reported_posts_count,
+        "banned_users": banned_users_count,
+        "warned_users": warned_users_count,
+        "identity_access_logs": identity_access_log_count
+    }), 200
