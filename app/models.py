@@ -72,6 +72,7 @@ class User(db.Model):
     role = db.Column(db.Enum(UserRole), nullable=False, default=UserRole.ogrenci)
     department = db.Column(db.String(100))
     grade = db.Column(db.Integer)
+    is_banned = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     # İlişkiler
@@ -278,7 +279,7 @@ class Warning(db.Model):
 #  KİMLİK TALEBİ 
 
 class IdentityRequest(db.Model):
-    """PDR uzmaninin admindan kimlik talep etmesi."""
+    #PDR uzmaninin adminden kimlik talep etmesi.
     __tablename__ = "identity_requests"
 
     id = db.Column(db.Integer, primary_key=True)
