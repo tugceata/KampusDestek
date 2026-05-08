@@ -18,12 +18,10 @@ class UserRole(enum.Enum):
     pdr_uzmani = "pdr_uzmani"
     admin = "admin"
 
-
 class ReportCategory(enum.Enum):
     kufur = "kufur"
     spam = "spam"
     zararli_tavsiye = "zararli_tavsiye"
-
 
 class ForumCategory(enum.Enum):
     sinav_stresi = "sinav_stresi"
@@ -33,13 +31,10 @@ class ForumCategory(enum.Enum):
     motivasyon = "motivasyon"
     iliskiler = "iliskiler"
 
-
 class IdentityRequestStatus(enum.Enum):
     beklemede = "beklemede"
     onaylandi = "onaylandi"
     reddedildi = "reddedildi"
-
-
 
 
 #  KİMLİK DOĞRULAMA 
@@ -54,7 +49,6 @@ class AuthUser(db.Model):
     email_verified = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
-    # İlişki: auth_user -> user (bire bir)
     user = db.relationship("User", backref="auth", uselist=False, cascade="all, delete-orphan")
 
     def __repr__(self):
@@ -75,7 +69,6 @@ class User(db.Model):
     is_banned = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
-    # İlişkiler
     anonymous_profile = db.relationship("AnonymousProfile", backref="user", uselist=False, cascade="all, delete-orphan")
     mood_entries = db.relationship("MoodEntry", backref="user", cascade="all, delete-orphan")
     forum_posts = db.relationship("ForumPost", backref="user", cascade="all, delete-orphan")
@@ -116,11 +109,9 @@ class MoodEntry(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     mood_value = db.Column(db.Integer, nullable=False)  # 1-5 arasi
     note = db.Column(db.String(500))
-    #mood_tag = db.Column(db.String(50))  # opsiyonel etiket: "anksiyet", "mutlu", "yorgun" vs.
     entry_date = db.Column(db.Date, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
-    # Günde bir kayıt kısıtlaması
     __table_args__ = (
         db.UniqueConstraint("user_id", "entry_date", name="uq_mood_user_date"),
         db.CheckConstraint("mood_value BETWEEN 1 AND 5", name="chk_mood_value"),
@@ -162,7 +153,6 @@ class ForumPost(db.Model):
     is_deleted = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
-    # İlişkiler
     comments = db.relationship("ForumComment", backref="post", cascade="all, delete-orphan")
     votes = db.relationship("ForumVote", backref="post", cascade="all, delete-orphan")
     post_reports = db.relationship("Report", backref="post", cascade="all, delete-orphan")
@@ -279,11 +269,13 @@ class Warning(db.Model):
 #  KİMLİK TALEBİ 
 
 class IdentityRequest(db.Model):
-    #PDR uzmaninin adminden kimlik talep etmesi.
+    """PDR uzmaninin adminden kimlik talep etmesi."""
     __tablename__ = "identity_requests"
 
     id = db.Column(db.Integer, primary_key=True)
     post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="CASCADE"))
+    # --- YENİ EKLENEN SÜTUN: COMMENT_ID ---
+    comment_id = db.Column(db.Integer, db.ForeignKey("forum_comments.id", ondelete="CASCADE"), nullable=True)
     requested_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
     reason = db.Column(db.String(500), nullable=False)
     status = db.Column(db.Enum(IdentityRequestStatus), default=IdentityRequestStatus.beklemede)
