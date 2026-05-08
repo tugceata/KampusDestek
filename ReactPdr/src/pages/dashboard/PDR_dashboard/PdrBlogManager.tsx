@@ -204,7 +204,7 @@ export default function PdrBlogManager() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 relative">
+    <div className="max-w-4xl mx-auto space-y-6 relative">
       <AnimatePresence mode="wait">
         
         {/* === LİSTE GÖRÜNÜMÜ === */}

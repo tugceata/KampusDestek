@@ -127,7 +127,7 @@ export default function PdrMotivationManager() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 relative">
+    <div className="max-w-4xl mx-auto space-y-6 relative">
       
       {/* Üst Kısım */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-border pb-6">

@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 // -- Sayfalar --
-
 import PdrMotivationManager from "./pages/dashboard/PDR_dashboard/PdrMotivationManager";
 import PdrBlogManager from "./pages/dashboard/PDR_dashboard/PdrBlogManager";
 import PdrDashboard from "./pages/dashboard/PDR_dashboard/PdrDashboard";
@@ -23,6 +22,10 @@ import BlogPage from "./pages/dashboard/ogrenci_dashboard/BlogPage";
 import EmergencyPage from "./pages/dashboard/ogrenci_dashboard/EmergencyPage";
 import ProfilePage from "./pages/dashboard/ogrenci_dashboard/ProfilePage";
 
+// -- YENİ: Admin Sayfaları --
+// (Dosya yolunu kendi klasör yapına göre ayarlamayı unutma kanka)
+import AdminDashboard from "./pages/dashboard/admin_dashboard/AdminDashboard";
+
 // -- Güvenlik Bileşeni --
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -36,12 +39,12 @@ const App = () => (
       <BrowserRouter>
         <Routes>
           
-          {/*  HERKESE AÇIK SAYFALAR */}
+          {/*HERKESE AÇIK SAYFALAR */}
           <Route path="/" element={<Index />} />
           <Route path="/giris" element={<LoginPage />} />
           <Route path="/kayit" element={<RegisterPage />} />
 
-          {/*  SADECE ÖĞRENCİLERE ÖZEL SAYFALAR */}
+          {/*ÖĞRENCİLERE ÖZEL SAYFALAR */}
           <Route element={<ProtectedRoute allowedRoles={["ogrenci"]} />}>
             <Route path="/dashboard" element={<DashboardLayout />}>
               <Route index element={<DashboardHome />} />
@@ -53,7 +56,7 @@ const App = () => (
             </Route>
           </Route>
 
-          {/*  SADECE PDR UZMANI VE ADMİN'E ÖZEL SAYFALAR */}
+          {/*PDR UZMANI VE ADMİN'E ÖZEL SAYFALAR */}
           <Route element={<ProtectedRoute allowedRoles={["pdr_uzmani", "admin"]} />}>
             <Route path="/pdr-dashboard" element={<DashboardLayout />}>
               <Route index element={<PdrDashboard />} />
@@ -63,7 +66,15 @@ const App = () => (
             </Route>
           </Route>
 
-          {/*  BULUNAMADI SAYFASI */}
+          {/*ADMİN'E ÖZEL SAYFALAR */}
+          <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+            <Route path="/admin-dashboard" element={<DashboardLayout />}>
+              {/* index, /admin-dashboard adresine girildiğinde direkt AdminDashboard'u açar */}
+              <Route index element={<AdminDashboard />} />
+            </Route>
+          </Route>
+
+          {/*BULUNAMADI SAYFASI */}
           <Route path="*" element={<NotFound />} />
           
         </Routes>

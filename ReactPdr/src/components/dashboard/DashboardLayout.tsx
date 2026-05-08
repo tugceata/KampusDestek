@@ -25,7 +25,8 @@ import {
   ChevronRight,
   PieChart,
   LogOut,
-  MessageCircleHeart
+  MessageCircleHeart,
+  ShieldAlert
 } from "lucide-react";
 
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -44,6 +45,13 @@ const pdrNavItems = [
   { title: "Motivasyon Mesajları", url: "/pdr-dashboard/motivation", icon: MessageCircleHeart },
 ];
 
+// 🚀 YENİ: ADMİN MENÜSÜ EKLENDİ
+const adminNavItems = [
+  { title: "Sistem Yönetimi", url: "/admin-dashboard", icon: ShieldAlert },
+  { title: "PDR İstatistikleri", url: "/pdr-dashboard", icon: PieChart }, // Admin PDR'yi de görebilsin
+  { title: "Anonim Destek", url: "/pdr-dashboard/forum", icon: MessageSquare },
+];
+
 function DashboardSidebar() {
   const { state, toggleSidebar } = useSidebar();
   const collapsed = state === "collapsed";
@@ -51,10 +59,18 @@ function DashboardSidebar() {
 
   // KİM GİRİŞ YAPMIŞ ÖĞRENİYORUZ
   const userRole = localStorage.getItem("userRole");
-  const isPdrOrAdmin = userRole === "pdr_uzmani" || userRole === "admin";
+  const isAdmin = userRole === "admin";
+  const isPdr = userRole === "pdr_uzmani";
   
-  // Hangi menü gösterilecek
-  const navItems = isPdrOrAdmin ? pdrNavItems : studentNavItems;
+  // Hangi menü gösterilecek (DÜZELTİLEN KISIM)
+  let navItems = studentNavItems;
+  if (isAdmin) navItems = adminNavItems;
+  else if (isPdr) navItems = pdrNavItems;
+
+  // Logoya Tıklayınca Nereye Gidecek?
+  let homeLink = "/dashboard";
+  if (isAdmin) homeLink = "/admin-dashboard";
+  else if (isPdr) homeLink = "/pdr-dashboard";
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border z-50 bg-background">
@@ -62,8 +78,7 @@ function DashboardSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild className="group hover:bg-transparent">
-              {/* Logoya tıklayınca rolüne göre kendi ana sayfasına gitsin */}
-              <Link to={isPdrOrAdmin ? "/pdr-dashboard" : "/dashboard"}>
+              <Link to={homeLink}>
                 <div className="flex aspect-square size-8 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-all duration-300 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-primary/40 shrink-0">
                   <Heart className="size-5 origin-center transition-colors duration-300 group-hover:text-red-300 group-hover:animate-heartbeat" />
                 </div>
@@ -72,10 +87,10 @@ function DashboardSidebar() {
                     <span className="font-display font-bold text-lg transition-colors duration-300 group-hover:text-primary">
                       KampüsDestek
                     </span>
-                    {/* PDR İse Ufak Bir Badge Göster */}
-                    {isPdrOrAdmin && (
+                    {/* Badge Güncellendi */}
+                    {(isAdmin || isPdr) && (
                       <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
-                        PDR Paneli
+                        {isAdmin ? "Admin Paneli" : "PDR Paneli"}
                       </span>
                     )}
                   </div>
@@ -97,7 +112,7 @@ function DashboardSidebar() {
                     <SidebarMenuButton asChild>
                       <NavLink
                         to={item.url}
-                        end={item.url === "/dashboard" || item.url === "/pdr-dashboard"}
+                        end={item.url === "/dashboard" || item.url === "/pdr-dashboard" || item.url === "/admin-dashboard"}
                         className={`group flex items-center rounded-xl p-2 transition-all duration-300 hover:bg-muted ${
                           isActive ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground"
                         }`}
@@ -141,12 +156,14 @@ function DashboardSidebar() {
 export default function DashboardLayout() {
   const navigate = useNavigate();
   const userRole = localStorage.getItem("userRole");
-  const isPdrOrAdmin = userRole === "pdr_uzmani" || userRole === "admin";
+  const isAdmin = userRole === "admin";
+  const isPdr = userRole === "pdr_uzmani";
 
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("userRole");
     localStorage.removeItem("userDepartment");
+    localStorage.removeItem("user_id");
     navigate("/");
   };
 
@@ -166,8 +183,8 @@ export default function DashboardLayout() {
 
             <div className="flex items-center gap-3">
               
-              {/* Acil Destek Butonu Sadece Öğrencilerde Çıksın, PDR Zaten Görüntülüyor */}
-              {!isPdrOrAdmin && (
+              {/* Acil Destek Butonu Sadece Öğrencilerde Çıksın */}
+              {!(isAdmin || isPdr) && (
                 <Link
                   to="/dashboard/acil-destek"
                   className="flex px-4 py-2 bg-emergency/10 hover:bg-emergency/20 text-emergency font-bold rounded transition-all ring-3 ring-emergency/50 hover:ring-emergency/100 hover:shadow-lg hover:shadow-emergency/20 hover:-translate-y-0.5 group"
@@ -177,8 +194,8 @@ export default function DashboardLayout() {
                 </Link>
               )}
 
-              {/* Profil Butonu (PDR ise Profil yerine Çıkış Butonu gösterelim) */}
-              {!isPdrOrAdmin ? (
+              {/* Profil Butonu (PDR veya Admin ise Çıkış Butonu göster) */}
+              {!(isAdmin || isPdr) ? (
                 <Link 
                   to="/dashboard/profil"
                   className="relative flex items-center justify-center w-10 h-10 rounded-full bg-background border-2 border-primary overflow-hidden group hover:border-primary hover:bg-primary/10 hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-1 transition-all duration-300"

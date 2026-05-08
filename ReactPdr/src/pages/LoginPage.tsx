@@ -12,7 +12,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
-  const [isLoading, setIsLoading] = useState(false); // 💡 Yeni: Butona basıldığında yüklenme efekti için
+  const [isLoading, setIsLoading] = useState(false);
   
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -35,34 +35,28 @@ const handleLogin = async (e: React.FormEvent) => {
         password: password
       });
 
-      // Backend'den dönen tüm altın değerindeki bilgileri alıyoruz
-      const { token, role, department } = response.data;
+      const { token, role, department, user_id } = response.data;
 
-      // Token ve Rolleri LocalStorage'a Kaydediyoruz
       localStorage.setItem("token", token);
       if (role) localStorage.setItem("userRole", role);
       if (department) localStorage.setItem("userDepartment", department);
+      if (user_id) localStorage.setItem("user_id", user_id); // Kimlik gizleme güvenliği için user_id'yi de ekledim
 
       toast({ title: "Giriş Başarılı", description: "Hoş geldin!", variant: "default" });
 
-      // ROL BAZLI YÖNLENDİRME (PDR ve Adminler aynı dashboard'u görecek)
-      if (role === "pdr_uzmani" || role === "admin") {
+      // 🚀 ROL BAZLI YÖNLENDİRME (DÜZELTİLEN KISIM)
+      if (role === "admin") {
+        navigate("/admin-dashboard");
+      } else if (role === "pdr_uzmani") {
         navigate("/pdr-dashboard");
       } else {
-        // Geri kalan herkes (öğrenciler) normal ana sayfaya
         navigate("/dashboard");
       }
 
     } catch (error: any) {
       console.error("Giriş hatası:", error);
-      
       const errorMessage = error.response?.data?.error || error.response?.data?.message || "E-posta veya şifre hatalı!";
-      
-      toast({ 
-        title: "Giriş Başarısız", 
-        description: errorMessage, 
-        variant: "destructive" 
-      });
+      toast({ title: "Giriş Başarısız", description: errorMessage, variant: "destructive" });
     } finally {
       setIsLoading(false);
     }

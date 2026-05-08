@@ -94,7 +94,7 @@ export default function PdrDashboard() {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 w-full">
         <Loader2 className="w-10 h-10 animate-spin text-primary" />
         <p className="text-muted-foreground animate-pulse">Veriler analiz ediliyor...</p>
       </div>
@@ -118,7 +118,7 @@ export default function PdrDashboard() {
       rawDate: new Date(dateString),
       count: Number(count)
     }))
-    .sort((a, b) => b.rawDate.getTime() - a.rawDate.getTime())
+    .sort((a, b) => a.rawDate.getTime() - b.rawDate.getTime())
     .map(item => ({
       date: item.rawDate.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }),
       count: item.count
@@ -132,7 +132,7 @@ export default function PdrDashboard() {
   const gradeMoods = stats.grade_moods || [];
 
   const rawCategory = stats.top_forum_category;
-  const displayCategory = rawCategory ? (categoryLabels[rawCategory] || rawCategory) : "-";
+  const displayCategory = rawCategory ? (categoryLabels[rawCategory] || rawCategory) : "Henüz veri yok";
 
   // --- Özel Çizim Fonksiyonları ---
   const renderCustomAxisTick = ({ x, y, payload }: any) => {
@@ -168,84 +168,87 @@ export default function PdrDashboard() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8 outline-none">
+    <div className="w-full max-w-5xl mx-auto space-y-6 px-4 md:px-8 pb-12 outline-none min-w-0 relative">
       
       {/* BAŞLIK */}
-      <div>
-        <h1 className="font-display text-3xl font-bold text-foreground">Genel İstatistikler</h1>
-        <p className="text-muted-foreground mt-1">Öğrencilerin genel psikolojik durumu ve platform aktivitesi (Tamamen Anonim Veri)</p>
-      </div>
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+        <h1 className="font-display text-2xl font-bold text-foreground">Genel İstatistikler</h1>
+        <p className="text-muted-foreground mt-1 text-sm">Öğrencilerin genel psikolojik durumu ve platform aktivitesi</p>
+      </motion.div>
 
       {/* KPI KARTLARI */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card rounded-2xl p-6 border-l-4 border-l-emergency relative overflow-hidden group hover:border-l-emergency/80 transition-colors">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+        
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card rounded-2xl p-5 border-l-4 border-l-emergency relative overflow-hidden group hover:border-l-emergency/80 transition-colors flex flex-col justify-center min-h-[110px]">
           <div className="absolute -right-4 -top-4 bg-emergency/10 w-24 h-24 rounded-full blur-xl group-hover:bg-emergency/20 transition-all"></div>
-          <div className="flex justify-between items-start relative z-10">
-            <div>
-              <p className="text-[13px] font-bold text-emergency mb-1">7+ Gün Olumsuz Mood</p>
+          <div className="flex justify-between items-center relative z-10 w-full">
+            <div className="flex-1 min-w-0 pr-2">
+              <p className="text-xs font-bold text-emergency mb-1 truncate">7+ Gün Olumsuz</p>
               <h3 className="text-3xl font-bold text-foreground">{stats.active_crisis_alerts || 0}</h3>
             </div>
-            <div className="p-3 bg-emergency/10 rounded-xl shadow-sm">
+            <div className="p-3 bg-emergency/10 rounded-xl shadow-sm shrink-0">
               <AlertTriangle className="w-6 h-6 text-emergency" />
             </div>
           </div>
         </motion.div>
 
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="glass-card rounded-2xl p-6 hover:border-primary/50 transition-colors">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground mb-1">Kayıtlı Öğrenci</p>
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="glass-card rounded-2xl p-5 hover:border-primary/50 transition-colors flex flex-col justify-center min-h-[110px]">
+          <div className="flex justify-between items-center w-full">
+            <div className="flex-1 min-w-0 pr-2">
+              <p className="text-xs font-medium text-muted-foreground mb-1 truncate">Kayıtlı Öğrenci</p>
               <h3 className="text-3xl font-bold text-foreground">{stats.total_students || 0}</h3>
             </div>
-            <div className="p-3 bg-primary/10 rounded-xl">
+            <div className="p-3 bg-primary/10 rounded-xl shrink-0">
               <Users className="w-6 h-6 text-primary" />
             </div>
           </div>
         </motion.div>
 
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="glass-card rounded-2xl p-6 hover:border-primary/50 transition-colors">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground mb-1">Aktif Kullanıcı (Son 7 Gün)</p>
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="glass-card rounded-2xl p-5 hover:border-primary/50 transition-colors flex flex-col justify-center min-h-[110px]">
+          <div className="flex justify-between items-center w-full">
+            <div className="flex-1 min-w-0 pr-2">
+              <p className="text-xs font-medium text-muted-foreground mb-1 truncate">Aktif (7 Gün)</p>
               <h3 className="text-3xl font-bold text-foreground">{stats.active_users_last_7_days || 0}</h3>
             </div>
-            <div className="p-3 bg-primary/10 rounded-xl">
+            <div className="p-3 bg-primary/10 rounded-xl shrink-0">
               <Activity className="w-6 h-6 text-primary" />
             </div>
           </div>
         </motion.div>
 
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="glass-card rounded-2xl p-6 hover:border-primary/50 transition-colors">
-          <div className="flex justify-between items-start">
-            <div className="w-full pr-2">
-              <p className="text-sm font-medium text-muted-foreground mb-1">En Çok Kullanılan Kategori</p>
-              <h3 className="text-base font-bold text-foreground mt-2 line-clamp-2" title={displayCategory}>
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="glass-card rounded-2xl p-5 hover:border-primary/50 transition-colors flex flex-col justify-center min-h-[110px]">
+          <div className="flex justify-between items-center w-full">
+            <div className="flex-1 min-w-0 pr-2">
+              <p className="text-xs font-medium text-muted-foreground mb-1 truncate">En Popüler Kategori</p>
+              {/* SİHİRLİ KOD BURASI: line-clamp-2 ile sığmayan metin alt satıra geçer, asla 3 nokta ile erken kesilmez */}
+              <h3 className="text-lg font-bold text-foreground line-clamp-2 mt-1 leading-tight" title={displayCategory}>
                 {displayCategory}
               </h3>
             </div>
-            <div className="p-3 bg-primary/10 rounded-xl flex-shrink-0">
+            <div className="p-3 bg-primary/10 rounded-xl shrink-0">
               <MessageSquare className="w-6 h-6 text-primary" />
             </div>
           </div>
         </motion.div>
+        
       </div>
 
       {/* GRAFİKLER BÖLÜMÜ - SATIR 1 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">
         
         {/* Sol Grafik: Pasta Grafik */}
-        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.4 }} className="glass-card rounded-2xl p-6 select-none">
-          <h3 className="text-lg font-display font-bold mb-6 text-foreground">Genel Ruh Hali Dağılımı (%)</h3>
+        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.4 }} className="glass-card rounded-2xl p-4 sm:p-6 select-none min-w-0">
+          <h3 className="text-base sm:text-lg font-display font-bold mb-6 text-foreground">Genel Ruh Hali Dağılımı (%)</h3>
           {moodChartData.length > 0 ? (
-            <div className="h-[320px] w-full outline-none [&_.recharts-wrapper]:!outline-none [&_.recharts-surface]:!outline-none [&_svg]:!outline-none">
+            <div className="h-[280px] sm:h-[320px] w-full min-w-0 outline-none [&_.recharts-wrapper]:!outline-none [&_.recharts-surface]:!outline-none [&_svg]:!outline-none">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart style={{ userSelect: 'none' }}>
                   <Pie
                     data={moodChartData}
                     cx="50%"
                     cy="45%"
-                    innerRadius={80}
-                    outerRadius={110}
+                    innerRadius={70}
+                    outerRadius={100}
                     paddingAngle={0} 
                     dataKey="value"
                     stroke="none"
@@ -260,7 +263,7 @@ export default function PdrDashboard() {
                     verticalAlign="bottom" 
                     height={36} 
                     iconType="circle" 
-                    wrapperStyle={{ fontSize: '14px', userSelect: 'none' }}
+                    wrapperStyle={{ fontSize: '12px', userSelect: 'none' }}
                   />
                 </PieChart>
               </ResponsiveContainer>
@@ -271,12 +274,12 @@ export default function PdrDashboard() {
         </motion.div>
 
         {/* Sağ Grafik: Çizgi Grafik */}
-        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.5 }} className="glass-card rounded-2xl p-6 select-none">
-          <h3 className="text-lg font-display font-bold mb-6 text-foreground">Haftalık Forum Gönderi Trendi</h3>
+        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.5 }} className="glass-card rounded-2xl p-4 sm:p-6 select-none min-w-0">
+          <h3 className="text-base sm:text-lg font-display font-bold mb-6 text-foreground">Haftalık Forum Gönderi Trendi</h3>
           {trendChartData.length > 0 ? (
-            <div className="h-[320px] w-full outline-none [&_.recharts-wrapper]:!outline-none [&_.recharts-surface]:!outline-none [&_svg]:!outline-none">
+            <div className="h-[280px] sm:h-[320px] w-full min-w-0 outline-none [&_.recharts-wrapper]:!outline-none [&_.recharts-surface]:!outline-none [&_svg]:!outline-none">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={trendChartData} margin={{ top: 20, right: 30, bottom: 20, left: 0 }} style={{ userSelect: 'none' }}>
+                <LineChart data={trendChartData} margin={{ top: 20, right: 10, bottom: 20, left: -20 }} style={{ userSelect: 'none' }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#7c3aed" strokeOpacity={0.15} />
                   <XAxis 
                     dataKey="date" 
@@ -292,8 +295,8 @@ export default function PdrDashboard() {
                     tickLine={false} 
                     axisLine={false} 
                     allowDecimals={false} 
-                    width={60} 
-                    tickMargin={20} 
+                    width={50} 
+                    tickMargin={10} 
                   />
                   <RechartsTooltip 
                     contentStyle={{ borderRadius: '12px', backgroundColor: '#ffffff', borderColor: '#e2e8f0', color: '#0f172a' }}
@@ -318,23 +321,23 @@ export default function PdrDashboard() {
       </div>
 
       {/* İKİ FARKLI GRAFİK TÜRÜ - SATIR 2 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">
         
         {/* Sol Grafik: Bölümlere Göre Ruh Hali (BAR CHART) */}
-        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.6 }} className="glass-card rounded-2xl p-6 select-none">
-          <h3 className="text-lg font-display font-bold mb-6 text-foreground">Bölüm Bazlı Ruh Hali (Ortalama)</h3>
+        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.6 }} className="glass-card rounded-2xl p-4 sm:p-6 select-none min-w-0">
+          <h3 className="text-base sm:text-lg font-display font-bold mb-6 text-foreground">Bölüm Bazlı Ruh Hali (Ortalama)</h3>
           {departmentMoods.length > 0 ? (
-            <div className="h-[320px] w-full outline-none [&_.recharts-wrapper]:!outline-none [&_.recharts-surface]:!outline-none [&_svg]:!outline-none">
+            <div className="h-[280px] sm:h-[320px] w-full min-w-0 outline-none [&_.recharts-wrapper]:!outline-none [&_.recharts-surface]:!outline-none [&_svg]:!outline-none">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={departmentMoods} margin={{ top: 20, right: 30, bottom: 20, left: 0 }} style={{ userSelect: 'none' }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#7c3aed" strokeOpacity={0.15} />
-                  <XAxis dataKey="name" stroke="#64748b" tickLine={false} axisLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                  <XAxis dataKey="name" stroke="#64748b" tickLine={false} axisLine={false} tick={{ fill: '#64748b', fontSize: 11 }} />
                   <YAxis domain={[0, 5]} stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} width={40} tickMargin={10} />
                   <RechartsTooltip 
                     contentStyle={{ borderRadius: '12px', backgroundColor: '#ffffff', borderColor: '#e2e8f0', color: '#0f172a' }}
                     cursor={{ fill: '#7c3aed', opacity: 0.1 }} 
                   />
-                  <Bar dataKey="average_mood" name="Ortalama Mood" fill="#7c3aed" radius={[6, 6, 0, 0]} maxBarSize={50} />
+                  <Bar dataKey="average_mood" name="Ortalama Mood" fill="#7c3aed" radius={[6, 6, 0, 0]} maxBarSize={40} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -345,16 +348,15 @@ export default function PdrDashboard() {
           )}
         </motion.div>
 
-        {/* Sağ Grafik: Sınıflara Göre Ruh Hali (RADAR CHART - İÇİNDE SAYI YOK) */}
-        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.7 }} className="glass-card rounded-2xl p-6 select-none">
-          <h3 className="text-lg font-display font-bold mb-6 text-foreground">Sınıf Bazlı Ruh Hali (Ortalama)</h3>
+        {/* Sağ Grafik: Sınıflara Göre Ruh Hali (RADAR CHART) */}
+        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.7 }} className="glass-card rounded-2xl p-4 sm:p-6 select-none min-w-0">
+          <h3 className="text-base sm:text-lg font-display font-bold mb-6 text-foreground">Sınıf Bazlı Ruh Hali (Ortalama)</h3>
           {gradeMoods.length > 0 ? (
-            <div className="h-[320px] w-full outline-none [&_.recharts-wrapper]:!outline-none [&_.recharts-surface]:!outline-none [&_svg]:!outline-none">
+            <div className="h-[280px] sm:h-[320px] w-full min-w-0 outline-none [&_.recharts-wrapper]:!outline-none [&_.recharts-surface]:!outline-none [&_svg]:!outline-none">
               <ResponsiveContainer width="100%" height="100%">
-                <RadarChart cx="50%" cy="50%" outerRadius="70%" data={gradeMoods} style={{ userSelect: 'none' }}>
+                <RadarChart cx="50%" cy="50%" outerRadius="65%" data={gradeMoods} style={{ userSelect: 'none' }}>
                   <PolarGrid stroke="#7c3aed" strokeOpacity={0.2} />
-                  <PolarAngleAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 12 }} />
-                  {/* tick={false} ekleyerek içindeki 0, 2, 4, 5 gibi sayıları tamamen gizledik */}
+                  <PolarAngleAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 11 }} />
                   <PolarRadiusAxis angle={30} domain={[0, 5]} tick={false} axisLine={false} />
                   <Radar 
                     name="Ortalama Mood" 
