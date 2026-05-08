@@ -121,6 +121,9 @@ def login():
     if not user:
         return jsonify({"error": "Kullanıcı profili bulunamadı."}), 500
 
+    if user.is_banned:
+        return jsonify({"error": "Hesabınız askıya alındı. PDR birimiyle iletişime geçin."}), 403
+
     anon = user.anonymous_profile
 
     # 5) JWT token oluştur (identity = users.id)

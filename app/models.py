@@ -34,6 +34,12 @@ class ForumCategory(enum.Enum):
     iliskiler = "iliskiler"
 
 
+class IdentityRequestStatus(enum.Enum):
+    beklemede = "beklemede"
+    onaylandi = "onaylandi"
+    reddedildi = "reddedildi"
+
+
 
 
 #  KİMLİK DOĞRULAMA 
@@ -66,6 +72,7 @@ class User(db.Model):
     role = db.Column(db.Enum(UserRole), nullable=False, default=UserRole.ogrenci)
     department = db.Column(db.String(100))
     grade = db.Column(db.Integer)
+    is_banned = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     # İlişkiler
@@ -272,14 +279,14 @@ class Warning(db.Model):
 #  KİMLİK TALEBİ 
 
 class IdentityRequest(db.Model):
-    """PDR uzmaninin admindan kimlik talep etmesi."""
+    #PDR uzmaninin adminden kimlik talep etmesi.
     __tablename__ = "identity_requests"
 
     id = db.Column(db.Integer, primary_key=True)
     post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="CASCADE"))
     requested_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
     reason = db.Column(db.String(500), nullable=False)
-    status = db.Column(db.String(20), default="beklemede")  # beklemede, onaylandi, reddedildi
+    status = db.Column(db.Enum(IdentityRequestStatus), default=IdentityRequestStatus.beklemede)
     reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     reviewed_at = db.Column(db.DateTime(timezone=True), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

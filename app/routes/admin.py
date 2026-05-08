@@ -1,14 +1,14 @@
 """
 KampusDestek - Admin / Yönetim İşlemleri
-=========================================
 Admin rolündeki kullanıcıların şikayet edilen
 içerikleri görüntülemesi ve yönetmesi için kullanılır.
 """
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.models import db, User, UserRole, ForumPost, Report, IdentityRequest, IdentityRequestStatus, AdminAccessLog, Warning
+from app.models import db, User, UserRole, ForumPost, ForumComment, Report, IdentityRequest, AdminAccessLog, Warning
 from datetime import datetime, timezone
+from sqlalchemy import func
 
 admin_bp = Blueprint('admin', __name__)
 
@@ -26,8 +26,7 @@ def _admin_required(current_user_id: int):
 def get_reports():
     """
     Şikayet edilerek otomatik gizlenmiş tüm forum gönderilerini listeler.
-    Her gönderi için toplam şikayet sayısını ve hangi kategori
-    şikayet edildiğini ekrana getirir.
+    Her gönderi için toplam şikayet sayısını ve hangi kategori şikayet edildiğini ekrana getirir.
     """
     current_user_id = int(get_jwt_identity())
     
@@ -48,7 +47,7 @@ def get_reports():
         # Hangi kategoriden (spam, küfür vb.) kaç kere şikayet edildiğini sayalım
         report_categories = []
         for r in reports:
-            # Örneğin "kufur", "spam" gibi değerleri listeye ekliyoruz
+        
             if r.category:
                 report_categories.append(r.category.value)
         
@@ -104,7 +103,7 @@ def get_identity_requests():
 @jwt_required()
 def review_identity_request(request_id):
     """
-    Adminin PDR kimlik talebini onaylaması (approved) veya reddetmesi (rejected).
+    Adminin PDR kimlik talebini onaylaması veya reddetmesi
     """
     current_user_id = int(get_jwt_identity())
     
@@ -191,7 +190,7 @@ def delete_hidden_post(post_id):
 @jwt_required()
 def reveal_identity(post_id):
     """
-    Ciddi vakalarda (şiddet, intihar vb.) adminin doğrudan öğrenci kimliğine erişmesini sağlar.
+    Ciddi vakalarda adminin doğrudan öğrenci kimliğine erişmesini sağlar.
     Erişim AdminAccessLog tablosuna kaydedilir.
     Sebep belirtmek (min 10 karakter) zorunludur.
     """
@@ -266,6 +265,73 @@ def warn_user(user_id):
         reason=reason.strip()
     )
     db.session.add(warning)
+
+    # 3+ uyarı otomatik ban mantığı
+    warning_count = Warning.query.filter_by(user_id=target_user.id).count()
+    if warning_count + 1 >= 3:
+        target_user.is_banned = True
+
     db.session.commit()
 
+    if target_user.is_banned:
+        return jsonify({"message": "Uyarı eklendi. Kullanıcı 3 uyarı sınırına ulaştığı için hesabı otomatik askıya alındı."}), 200
+
     return jsonify({"message": "Kullanıcıya başarıyla uyarı verildi."}), 200
+
+
+@admin_bp.route('/users/<int:user_id>/ban', methods=['POST'])
+@jwt_required()
+def toggle_ban_user(user_id):
+    """
+    Adminin bir kullanıcıyı manuel olarak banlamasını veya banını kaldırmasını sağlar.
+    """
+    current_user_id = int(get_jwt_identity())
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    target_user = User.query.get(user_id)
+    if not target_user:
+        return jsonify({"error": "Kullanıcı bulunamadı."}), 404
+
+    target_user.is_banned = not target_user.is_banned
+    db.session.commit()
+
+    status = "askıya alındı" if target_user.is_banned else "yeniden aktif edildi"
+    return jsonify({"message": f"Kullanıcı hesabı başarıyla {status}."}), 200
+
+
+@admin_bp.route('/stats', methods=['GET'])
+@jwt_required()
+def get_admin_stats():
+    """
+    Platformun genel kullanım metriklerini admin için getirir.
+    """
+    current_user_id = int(get_jwt_identity())
+    error_response = _admin_required(current_user_id)
+    if error_response:
+        return error_response
+
+    total_users = User.query.count()
+    total_posts = ForumPost.query.count()
+    total_comments = ForumComment.query.count()
+    
+    # Şikayet edilen benzersiz post sayısı
+    reported_posts_count = db.session.query(func.count(func.distinct(Report.post_id))).scalar() or 0
+    
+    banned_users_count = User.query.filter_by(is_banned=True).count()
+    
+    # Uyarı verilen benzersiz kullanıcı sayısı
+    warned_users_count = db.session.query(func.count(func.distinct(Warning.user_id))).scalar() or 0
+    
+    identity_access_log_count = AdminAccessLog.query.count()
+
+    return jsonify({
+        "total_users": total_users,
+        "total_posts": total_posts,
+        "total_comments": total_comments,
+        "reported_posts": reported_posts_count,
+        "banned_users": banned_users_count,
+        "warned_users": warned_users_count,
+        "identity_access_logs": identity_access_log_count
+    }), 200
