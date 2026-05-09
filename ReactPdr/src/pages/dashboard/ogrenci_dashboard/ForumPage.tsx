@@ -403,7 +403,7 @@ export default function ForumPage() {
                           <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-2">
                             <div className="flex items-center gap-2">
                               <span className={`font-medium ${isCommentAuthorPdr ? "text-primary font-bold" : "text-primary/80"}`}>
-                                {isCommentAuthorPdr ? "🛡️ Yetkili" : comment.author_department}
+                                {isCommentAuthorPdr ? "🛡️ PDR Uzmanı" : comment.author_department}
                               </span>
                               <span>{formatTime(comment.created_at)}</span>
                             </div>
@@ -414,7 +414,7 @@ export default function ForumPage() {
                                 onClick={() => openIdentityRequest(activePostDetails.id, comment.id, comment.content)}
                                 className="flex items-center gap-1 text-destructive/70 hover:text-destructive transition-colors font-semibold"
                               >
-                                <UserSearch className="w-3.5 h-3.5" /> Talep Et
+                                <UserSearch className="w-3.5 h-3.5" /> Kimlik Talep Et
                               </button>
                             )}
 
@@ -805,7 +805,7 @@ export default function ForumPage() {
                           onClick={() => openIdentityRequest(post.id)}
                           className="flex items-center gap-1 text-destructive/70 hover:text-destructive transition-colors ml-4 sm:ml-2 font-semibold"
                         >
-                          <UserSearch className="w-3.5 h-3.5" /> Talep Et
+                          <UserSearch className="w-3.5 h-3.5" />Kimlik Talep Et
                         </button>
                       )}
 

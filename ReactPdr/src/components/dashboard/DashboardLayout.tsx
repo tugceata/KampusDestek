@@ -1,4 +1,6 @@
 import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import axios from "axios";
 import {
   SidebarProvider,
   SidebarTrigger,
@@ -15,23 +17,16 @@ import {
 } from "@/components/ui/sidebar";
 import { NavLink } from "@/components/NavLink";
 import {
-  Home,
-  MessageSquare,
-  BookOpen,
-  User,
-  Heart,
-  AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
-  PieChart,
-  LogOut,
-  MessageCircleHeart,
-  ShieldAlert
+  Home, MessageSquare, BookOpen, User, Heart, AlertTriangle,
+  ChevronLeft, ChevronRight, PieChart, LogOut, MessageCircleHeart,
+  ShieldAlert, AlertOctagon, CheckCircle2, Loader2, Bell, Clock, XCircle
 } from "lucide-react";
 
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-// --- AKILLI MENÜ ÖĞELERİ ---
+/* --- Navigation Configuration --- */
 const studentNavItems = [
   { title: "Ana Sayfa", url: "/dashboard", icon: Home },
   { title: "Anonim Destek", url: "/dashboard/forum", icon: MessageSquare },
@@ -45,10 +40,9 @@ const pdrNavItems = [
   { title: "Motivasyon Mesajları", url: "/pdr-dashboard/motivation", icon: MessageCircleHeart },
 ];
 
-// 🚀 YENİ: ADMİN MENÜSÜ EKLENDİ
 const adminNavItems = [
   { title: "Sistem Yönetimi", url: "/admin-dashboard", icon: ShieldAlert },
-  { title: "PDR İstatistikleri", url: "/pdr-dashboard", icon: PieChart }, // Admin PDR'yi de görebilsin
+  { title: "PDR İstatistikleri", url: "/pdr-dashboard", icon: PieChart }, 
   { title: "Anonim Destek", url: "/pdr-dashboard/forum", icon: MessageSquare },
 ];
 
@@ -57,17 +51,14 @@ function DashboardSidebar() {
   const collapsed = state === "collapsed";
   const location = useLocation();
 
-  // KİM GİRİŞ YAPMIŞ ÖĞRENİYORUZ
   const userRole = localStorage.getItem("userRole");
   const isAdmin = userRole === "admin";
   const isPdr = userRole === "pdr_uzmani";
   
-  // Hangi menü gösterilecek (DÜZELTİLEN KISIM)
   let navItems = studentNavItems;
   if (isAdmin) navItems = adminNavItems;
   else if (isPdr) navItems = pdrNavItems;
 
-  // Logoya Tıklayınca Nereye Gidecek?
   let homeLink = "/dashboard";
   if (isAdmin) homeLink = "/admin-dashboard";
   else if (isPdr) homeLink = "/pdr-dashboard";
@@ -87,7 +78,6 @@ function DashboardSidebar() {
                     <span className="font-display font-bold text-lg transition-colors duration-300 group-hover:text-primary">
                       KampüsDestek
                     </span>
-                    {/* Badge Güncellendi */}
                     {(isAdmin || isPdr) && (
                       <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
                         {isAdmin ? "Admin Paneli" : "PDR Paneli"}
@@ -158,6 +148,82 @@ export default function DashboardLayout() {
   const userRole = localStorage.getItem("userRole");
   const isAdmin = userRole === "admin";
   const isPdr = userRole === "pdr_uzmani";
+  const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+  /* --- Student Warning System States --- */
+  const [warningData, setWarningData] = useState<any>(null);
+  const [warningOpen, setWarningOpen] = useState(false);
+  const [isAcknowledging, setIsAcknowledging] = useState(false);
+
+  /* --- PDR Notification States --- */
+  const [pdrNotificationsOpen, setPdrNotificationsOpen] = useState(false);
+  const [pdrRequests, setPdrRequests] = useState<any[]>([]);
+  const [loadingPdrRequests, setLoadingPdrRequests] = useState(false);
+
+  /* --- Check for Unread Warnings on Mount (For Students) --- */
+  useEffect(() => {
+    if (!isAdmin && !isPdr) {
+      checkWarnings();
+    }
+  }, [location.pathname]);
+
+  const checkWarnings = async () => {
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) return;
+      const res = await axios.get(`${apiUrl}/api/auth/warnings/unread`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.data.has_unread) {
+        setWarningData({
+          warning: res.data.warning,
+          totalWarnings: res.data.total_warnings
+        });
+        setWarningOpen(true);
+      }
+    } catch (e) {
+      console.error("Failed to check user warnings", e);
+    }
+  };
+
+  const handleAcknowledgeWarning = async () => {
+    if (!warningData) return;
+    setIsAcknowledging(true);
+    try {
+      const token = localStorage.getItem("token");
+      await axios.post(`${apiUrl}/api/auth/warnings/${warningData.warning.id}/read`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setWarningOpen(false);
+      setWarningData(null);
+      setTimeout(() => checkWarnings(), 500); 
+    } catch (e) {
+      console.error("Failed to acknowledge warning", e);
+    } finally {
+      setIsAcknowledging(false);
+    }
+  };
+
+  /* --- Fetch PDR Notifications (Identity Requests) --- */
+  const fetchPdrNotifications = async () => {
+    setLoadingPdrRequests(true);
+    try {
+      const token = localStorage.getItem("token");
+      const res = await axios.get(`${apiUrl}/api/pdr/identity-requests`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setPdrRequests(res.data.identity_requests || []);
+    } catch (e) {
+      console.error("Bildirimler çekilemedi.", e);
+    } finally {
+      setLoadingPdrRequests(false);
+    }
+  };
+
+  const openPdrNotifications = () => {
+    setPdrNotificationsOpen(true);
+    fetchPdrNotifications();
+  };
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -183,7 +249,7 @@ export default function DashboardLayout() {
 
             <div className="flex items-center gap-3">
               
-              {/* Acil Destek Butonu Sadece Öğrencilerde Çıksın */}
+              {/* Emergency Support Button (Student Only) */}
               {!(isAdmin || isPdr) && (
                 <Link
                   to="/dashboard/acil-destek"
@@ -194,7 +260,18 @@ export default function DashboardLayout() {
                 </Link>
               )}
 
-              {/* Profil Butonu (PDR veya Admin ise Çıkış Butonu göster) */}
+              {/* 🚀 YENİ: PDR UZMANI İÇİN BİLDİRİM ÇANI */}
+              {isPdr && (
+                <button
+                  onClick={openPdrNotifications}
+                  className="relative flex items-center justify-center w-10 h-10 rounded-full hover:bg-primary/10 transition-colors group"
+                >
+                  <Bell className="w-5 h-5 text-foreground group-hover:text-primary transition-transform group-hover:scale-110" />
+                  {/* Eğer gösterişli bir kırmızı nokta istersen buraya div koyabiliriz */}
+                </button>
+              )}
+
+              {/* Profile or Logout Button */}
               {!(isAdmin || isPdr) ? (
                 <Link 
                   to="/dashboard/profil"
@@ -206,7 +283,7 @@ export default function DashboardLayout() {
               ) : (
                 <button
                   onClick={handleLogout}
-                  className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-destructive hover:bg-destructive/10 rounded-lg transition-colors border border-destructive/20 hover:border-destructive/50"
+                  className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-destructive hover:bg-destructive/10 rounded-lg transition-colors border border-destructive/20 hover:border-destructive/50 ml-2"
                 >
                   <LogOut className="w-4 h-4" />
                   Çıkış Yap
@@ -224,6 +301,137 @@ export default function DashboardLayout() {
 
         </div>
       </div>
+
+      {/* --- 🚀 PDR UZMANI BİLDİRİMLER MODALI --- */}
+      <Dialog open={pdrNotificationsOpen} onOpenChange={setPdrNotificationsOpen}>
+        <DialogContent className="rounded-3xl max-w-2xl max-h-[85vh] flex flex-col p-6">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-xl text-primary font-display">
+              <Bell className="w-5 h-5" /> Kimlik Taleplerim
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="flex-1 overflow-y-auto pr-2 space-y-4 custom-scrollbar mt-4">
+            {loadingPdrRequests ? (
+              <div className="flex justify-center py-10"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
+            ) : pdrRequests.length === 0 ? (
+              <div className="text-center py-10 text-muted-foreground bg-muted/30 rounded-2xl border border-dashed">
+                Henüz admine gönderilmiş bir kimlik talebiniz bulunmuyor.
+              </div>
+            ) : (
+              pdrRequests.map((req) => {
+                const isApproved = req.status === "onaylandi";
+                const isRejected = req.status === "reddedildi";
+                const isPending = req.status === "beklemede";
+
+                return (
+                  <div key={req.id} className={`p-4 rounded-2xl border transition-colors ${
+                    isApproved ? "border-green-500/50 bg-green-500/5" : 
+                    isRejected ? "border-red-500/50 bg-red-500/5" : 
+                    "border-border bg-background"
+                  }`}>
+                    
+                    <div className="flex justify-between items-start mb-3">
+                      <div className="flex items-center gap-2">
+                        {isApproved && <CheckCircle2 className="w-5 h-5 text-green-500" />}
+                        {isRejected && <XCircle className="w-5 h-5 text-red-500" />}
+                        {isPending && <Clock className="w-5 h-5 text-yellow-500" />}
+                        <span className={`font-bold uppercase text-xs tracking-wider ${
+                          isApproved ? "text-green-500" : isRejected ? "text-red-500" : "text-yellow-500"
+                        }`}>
+                          {req.status}
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground font-mono">
+                        Talep Tarihi: {new Date(req.created_at).toLocaleDateString('tr-TR')}
+                      </span>
+                    </div>
+
+                    <p className="text-sm text-foreground/80 italic mb-3">"{req.reason}"</p>
+
+                    {/* EĞER ONAYLANDIYSA ÖĞRENCİ BİLGİLERİNİ GÖSTER */}
+                    {isApproved && req.student_info && (
+                      <div className="mt-4 p-3 bg-background border border-green-500/30 rounded-xl space-y-2 shadow-inner">
+                        <h4 className="text-xs font-bold text-green-600 mb-2 border-b border-green-500/20 pb-1">KİMLİK BİLGİLERİ DEŞİFRE EDİLDİ</h4>
+                        <div className="text-sm grid grid-cols-2 gap-2">
+                          <div><span className="text-muted-foreground text-xs">Email:</span> <br/><b>{req.student_info.email}</b></div>
+                          <div><span className="text-muted-foreground text-xs">Bölüm:</span> <br/><b>{req.student_info.department}</b></div>
+                          <div><span className="text-muted-foreground text-xs">Sınıf:</span> <br/><b>{req.student_info.grade}. Sınıf</b></div>
+                          <div><span className="text-muted-foreground text-xs">Sistem Adı:</span> <br/><b>{req.student_info.anonymous_name}</b></div>
+                        </div>
+                      </div>
+                    )}
+
+                    {isRejected && (
+                      <div className="mt-2 text-xs text-red-500/80">Admin bu talebi yeterli görmediği için reddetti.</div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* --- 🚀 ZORUNLU ÖĞRENCİ UYARI MODALI --- */}
+      <Dialog open={warningOpen} onOpenChange={setWarningOpen}>
+        <DialogContent 
+          onInteractOutside={(e) => e.preventDefault()} 
+          onEscapeKeyDown={(e) => e.preventDefault()}
+          className="rounded-3xl border-2 border-orange-500/50 shadow-2xl shadow-orange-500/20 max-w-md [&>button]:hidden outline-none"
+        >
+          <DialogHeader className="flex flex-col items-center gap-4 text-center">
+            <div className="w-16 h-16 bg-orange-500/10 rounded-full flex items-center justify-center animate-pulse">
+              <AlertOctagon className="w-10 h-10 text-orange-500" />
+            </div>
+            <DialogTitle className="text-2xl font-black text-foreground tracking-tight">Sistem Uyarısı</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-6 py-4 text-center">
+            <div className="bg-muted/50 p-4 rounded-2xl border border-border">
+              <p className="text-sm font-medium text-foreground mb-2 uppercase tracking-widest text-muted-foreground">İhlal Nedeni</p>
+              <p className="text-base text-foreground/90 font-semibold italic">"{warningData?.warning?.reason}"</p>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                Topluluk kurallarımızı ihlal ettiğiniz için yönetici tarafından uyarıldınız. Kuralları ihlal etmeye devam etmeniz durumunda hesabınız <b>kalıcı olarak askıya alınacaktır.</b>
+              </p>
+              
+              <div className="flex justify-center gap-1 mt-4">
+                {[1, 2, 3].map((num) => (
+                  <div 
+                    key={num} 
+                    className={`h-2 w-12 rounded-full transition-colors ${
+                      num <= (warningData?.totalWarnings || 0) ? 'bg-orange-500' : 'bg-muted'
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className="text-xs font-bold text-orange-500 uppercase mt-2 tracking-widest">
+                Uyarı Durumu: {warningData?.totalWarnings} / 3
+              </p>
+            </div>
+
+            <Button 
+              size="lg" 
+              className="w-full h-14 text-base font-bold rounded-2xl bg-orange-500 hover:bg-orange-600 text-white shadow-lg hover:shadow-orange-500/30 transition-all hover:-translate-y-1"
+              onClick={handleAcknowledgeWarning}
+              disabled={isAcknowledging}
+            >
+              {isAcknowledging ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <>
+                  <CheckCircle2 className="w-5 h-5 mr-2" />
+                  Okudum ve Anladım
+                </>
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
     </SidebarProvider>
   );
 }
