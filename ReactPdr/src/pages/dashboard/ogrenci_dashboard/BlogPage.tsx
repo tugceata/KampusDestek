@@ -79,7 +79,7 @@ export default function BlogPage() {
     : posts.filter(post => post.category === activeCategory);
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8">
+    <div className="max-w-4xl mx-auto space-y-8">
       
       {/* İÇERİK GEÇİŞLERİ İÇİN ANIMATE PRESENCE */}
       <AnimatePresence mode="wait">

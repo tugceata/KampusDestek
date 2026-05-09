@@ -28,7 +28,7 @@ export default function AdminDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
-  /* --- Modal States --- */
+  /* Modal ve Aksiyon Durumlari */
   const [revealModalOpen, setRevealModalOpen] = useState(false);
   const [selectedPostId, setSelectedPostId] = useState<number | null>(null);
   const [revealReason, setRevealReason] = useState("");
@@ -39,9 +39,15 @@ export default function AdminDashboard() {
   const [warnTargetId, setWarnTargetId] = useState<number | null>(null);
   const [warnTargetPostId, setWarnTargetPostId] = useState<number | null>(null);
 
-  // Geri Yükle & Sil İşlemleri İçin Onay Modalı
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{ type: 'approve' | 'delete', postId: number } | null>(null);
+
+  /* PDR Yonetimi Durumlari */
+  const [pdrUsers, setPdrUsers] = useState<any[]>([]);
+  const [newPdrEmail, setNewPdrEmail] = useState("");
+  const [newPdrPassword, setNewPdrPassword] = useState("");
+  const [newPdrDept, setNewPdrDept] = useState("");
+  const [isCreatingPdr, setIsCreatingPdr] = useState(false);
 
   useEffect(() => {
     fetchAllData();
@@ -53,29 +59,33 @@ export default function AdminDashboard() {
       const token = localStorage.getItem("token");
       const config = { headers: { Authorization: `Bearer ${token}` } };
 
-      const [statsRes, reportsRes, requestsRes] = await Promise.all([
+      const [statsRes, reportsRes, requestsRes, pdrRes] = await Promise.all([
         axios.get(`${apiUrl}/api/admin/stats`, config),
         axios.get(`${apiUrl}/api/admin/reports`, config),
-        axios.get(`${apiUrl}/api/admin/identity-requests`, config)
+        axios.get(`${apiUrl}/api/admin/identity-requests`, config),
+        axios.get(`${apiUrl}/api/admin/pdr-users`, config)
       ]);
 
       setStats(statsRes.data || {});
       
-      // Şikayetleri en yeniden eskiye sıralama (Descending)
+      // Sikayetleri EN SON BILDIRIM (sikayet) tarihine gore en yeniden eskiye siralama
       const sortedReports = (reportsRes.data.hidden_posts || []).sort((a: any, b: any) => {
-        return new Date(b.post_created_at).getTime() - new Date(a.post_created_at).getTime();
+        const timeA = new Date(a.latest_report_at || a.post_created_at).getTime();
+        const timeB = new Date(b.latest_report_at || b.post_created_at).getTime();
+        return timeB - timeA;
       });
       setReports(sortedReports);
       
       const safeRequests = requestsRes.data.identity_requests || [];
       setIdentityRequests(safeRequests);
+      
+      setPdrUsers(pdrRes.data.pdr_users || []);
 
-      // Erişim loglarını bağımsız olarak çekme
       try {
         const logsRes = await axios.get(`${apiUrl}/api/admin/access-logs`, config);
         setAccessLogs(logsRes.data.access_logs || []);
       } catch (logError) {
-        console.warn("Log verileri çekilemedi.", logError);
+        console.warn("Log verileri cekilemedi.", logError);
         setAccessLogs([]);
       }
 
@@ -83,13 +93,13 @@ export default function AdminDashboard() {
       if (pendingCount > 0) {
         toast({
           title: "Onay Bekleyen Talepler",
-          description: `PDR uzmanlarından gelen ${pendingCount} adet bekleyen kimlik talebi bulunuyor.`,
+          description: `PDR uzmanlarindan gelen ${pendingCount} adet bekleyen kimlik talebi bulunuyor.`,
         });
       }
     } catch (error: any) {
       toast({ 
-        title: "Erişim Hatası", 
-        description: "Temel veriler yüklenemedi. Yetkiniz olmayabilir.", 
+        title: "Erisim Hatasi", 
+        description: "Temel veriler yuklenemedi. Yetkiniz olmayabilir.", 
         variant: "destructive" 
       });
     } finally {
@@ -97,7 +107,7 @@ export default function AdminDashboard() {
     }
   };
 
-  /* --- Operations --- */
+  /* Aksiyon Metodlari */
   const executeConfirmAction = async () => {
     if (!confirmAction) return;
     
@@ -107,10 +117,10 @@ export default function AdminDashboard() {
 
       if (type === 'approve') {
         await axios.post(`${apiUrl}/api/admin/reports/${postId}/approve`, {}, { headers: { Authorization: `Bearer ${token}` } });
-        toast({ title: "İşlem Başarılı", description: "Gönderi foruma geri yüklendi.", variant: "default" });
+        toast({ title: "Islem Basarili", description: "Gonderi foruma geri yuklendi.", variant: "default" });
       } else {
         await axios.delete(`${apiUrl}/api/admin/reports/${postId}`, { headers: { Authorization: `Bearer ${token}` } });
-        toast({ title: "İçerik Silindi", description: "İhlal içeren gönderi veritabanından tamamen kaldırıldı.", variant: "destructive" });
+        toast({ title: "Icerik Silindi", description: "Ihlal iceren gonderi veritabanindan tamamen kaldirildi.", variant: "destructive" });
       }
       
       setReports(prev => prev.filter(p => p.post_id !== postId));
@@ -118,7 +128,7 @@ export default function AdminDashboard() {
       setConfirmAction(null);
       fetchAllData();
     } catch (error) {
-      toast({ title: "Hata", description: "İşlem sırasında bir sorun oluştu.", variant: "destructive" });
+      toast({ title: "Hata", description: "Islem sirasinda bir sorun olustu.", variant: "destructive" });
     }
   };
 
@@ -128,7 +138,7 @@ export default function AdminDashboard() {
       const res = await axios.post(`${apiUrl}/api/admin/identity-requests/${requestId}/review`, { action }, { headers: { Authorization: `Bearer ${token}` } });
       
       toast({ 
-        title: action === 'approve' ? "Talep Onaylandı" : "Talep Reddedildi", 
+        title: action === 'approve' ? "Talep Onaylandi" : "Talep Reddedildi", 
         description: res.data.message 
       });
       
@@ -138,7 +148,7 @@ export default function AdminDashboard() {
 
       if (action === 'approve') fetchAllData();
     } catch (error) {
-      toast({ title: "Hata", description: "Talep değerlendirilirken hata oluştu.", variant: "destructive" });
+      toast({ title: "Hata", description: "Talep degerlendirilirken hata olustu.", variant: "destructive" });
     }
   };
 
@@ -150,14 +160,14 @@ export default function AdminDashboard() {
       setRevealedStudent(res.data.student_info);
       
       toast({ 
-        title: "Erişim Sağlandı", 
-        description: "Öğrenci kimliği deşifre edildi ve bu kritik işlem loglara kaydedildi.", 
+        title: "Erisim Saglandi", 
+        description: "Ogrenci kimligi desifre edildi ve bu kritik islem loglara kaydedildi.", 
         variant: "destructive" 
       });
 
       fetchAllData();
     } catch (error) {
-      toast({ title: "Erişim Reddedildi", description: "Kimlik bilgilerine ulaşılamadı.", variant: "destructive" });
+      toast({ title: "Erisim Reddedildi", description: "Kimlik bilgilerine ulasilamadi.", variant: "destructive" });
     }
   };
 
@@ -171,7 +181,7 @@ export default function AdminDashboard() {
       }, { headers: { Authorization: `Bearer ${token}` } });
       
       toast({ 
-        title: "Kullanıcı Uyarıldı", 
+        title: "Kullanici Uyarildi", 
         description: res.data.message,
         variant: "default"
       });
@@ -182,7 +192,34 @@ export default function AdminDashboard() {
       setWarnTargetPostId(null);
       fetchAllData();
     } catch (error: any) {
-      toast({ title: "İşlem Başarısız", description: error.response?.data?.error || "Uyarı verilemedi.", variant: "destructive" });
+      toast({ title: "Islem Basarisiz", description: error.response?.data?.error || "Uyari verilemedi.", variant: "destructive" });
+    }
+  };
+
+  const handleCreatePdr = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsCreatingPdr(true);
+    try {
+      const token = localStorage.getItem("token");
+      const res = await axios.post(`${apiUrl}/api/admin/create-pdr`, {
+        email: newPdrEmail,
+        password: newPdrPassword,
+        department: newPdrDept
+      }, { headers: { Authorization: `Bearer ${token}` } });
+
+      toast({ title: "Basarili", description: res.data.message });
+      setNewPdrEmail("");
+      setNewPdrPassword("");
+      setNewPdrDept("");
+      fetchAllData(); 
+    } catch (error: any) {
+      toast({ 
+        title: "Hata", 
+        description: error.response?.data?.error || "Hesap olusturulamadi.", 
+        variant: "destructive" 
+      });
+    } finally {
+      setIsCreatingPdr(false);
     }
   };
 
@@ -199,32 +236,32 @@ export default function AdminDashboard() {
   return (
     <div className="max-w-5xl mx-auto space-y-8 px-4 pb-20">
       
-      {/* HEADER */}
+      {/* Genel Baslik */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2">
-            <Shield className="text-primary w-8 h-8" /> Yönetim Paneli
+            <Shield className="text-primary w-8 h-8" /> Yonetim Paneli
           </h1>
-          <p className="text-muted-foreground">Platformun genel durumu ve güvenlik operasyonları.</p>
+          <p className="text-muted-foreground">Platformun genel durumu ve guvenlik operasyonlari.</p>
         </div>
         <Badge variant="outline" className="px-4 py-1 text-sm font-semibold border-primary/30 bg-primary/5 text-primary">
-            Sistem Yöneticisi
+            Sistem Yoneticisi
         </Badge>
       </div>
 
-      {/* KPI CARDS */}
+      {/* Istatistik Kartlari */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-        <StatCard title="Kayıtlı Öğrenci" value={stats?.total_users} icon={Users} color="primary" />
+        <StatCard title="Kayitli Ogrenci" value={stats?.total_users} icon={Users} color="primary" />
         <StatCard title="Toplam Forum" value={stats?.total_posts} icon={MessageCircle} color="primary" />
         <StatCard title="Toplam Yorum" value={stats?.total_comments} icon={MessageSquare} color="primary" />
-        <StatCard title="Şikayet Edilen" value={stats?.reported_posts} icon={AlertTriangle} color="emergency" />
-        <StatCard title="Uyarı / Ban" value={`${stats?.warned_users} / ${stats?.banned_users}`} icon={UserX} color="emergency" />
+        <StatCard title="Sikayet Edilen" value={stats?.reported_posts} icon={AlertTriangle} color="emergency" />
+        <StatCard title="Uyari / Ban" value={`${stats?.warned_users} / ${stats?.banned_users}`} icon={UserX} color="emergency" />
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="bg-muted/50 p-1 rounded-xl mb-6 flex-wrap h-auto">
           <TabsTrigger value="reports" className="rounded-lg gap-2 py-2 text-sm">
-            <ShieldAlert className="w-4 h-4" /> Raporlar & Gizli İçerik
+            <ShieldAlert className="w-4 h-4" /> Raporlar & Gizli Icerik
           </TabsTrigger>
           
           <TabsTrigger value="pdr_requests" className="rounded-lg gap-2 py-2 relative text-sm">
@@ -236,18 +273,22 @@ export default function AdminDashboard() {
               </span>
             )}
           </TabsTrigger>
+
+          <TabsTrigger value="pdr_management" className="rounded-lg gap-2 py-2 text-sm">
+            <Users className="w-4 h-4" /> PDR Yonetimi
+          </TabsTrigger>
           
           <TabsTrigger value="logs" className="rounded-lg gap-2 py-2 text-sm">
-            <FileText className="w-4 h-4" /> Erişim Logları ({stats?.identity_access_logs || 0})
+            <FileText className="w-4 h-4" /> Erisim Loglari ({stats?.identity_access_logs || 0})
           </TabsTrigger>
         </TabsList>
 
-        {/* --- REPORTS TAB --- */}
+        {/* Sikayet Raporlari Sekmesi */}
         <TabsContent value="reports" className="space-y-4 outline-none">
           {reports.length === 0 ? (
             <div className="glass-card p-12 flex flex-col items-center justify-center text-center text-muted-foreground rounded-2xl border-dashed">
               <Sparkles className="w-8 h-8 mb-3 opacity-50 text-primary" />
-              <span>İncelenmesi gereken şikayet edilmiş bir içerik bulunmuyor. Her şey yolunda.</span>
+              <span>Incelenmesi gereken sikayet edilmis bir icerik bulunmuyor. Her sey yolunda.</span>
             </div>
           ) : (
             reports.map((report) => (
@@ -260,7 +301,7 @@ export default function AdminDashboard() {
                 <div className="flex justify-between items-start mb-4">
                   <div>
                     <Badge variant="destructive" className="mb-2 flex w-max items-center gap-1">
-                      <AlertTriangle className="w-3 h-3" /> {report.total_reports} Şikayet
+                      <AlertTriangle className="w-3 h-3" /> {report.total_reports} Sikayet
                     </Badge>
                     <div className="flex gap-1 mb-3">
                       {report.report_categories.map((cat: string, i: number) => (
@@ -268,11 +309,14 @@ export default function AdminDashboard() {
                       ))}
                     </div>
                   </div>
-                  <span className="text-xs text-muted-foreground">{formatTime(report.post_created_at)}</span>
+                  <div className="text-right">
+                    <span className="block text-xs font-bold text-emergency">Bildiri Tarihi: {formatTime(report.latest_report_at)}</span>
+                    <span className="block text-[10px] text-muted-foreground mt-1">Yayin Tarihi: {formatTime(report.post_created_at)}</span>
+                  </div>
                 </div>
 
                 <p className="text-foreground mb-4 leading-relaxed font-medium">"{report.post_content}"</p>
-                <p className="text-xs text-muted-foreground mb-6 italic">Gönderen Bölümü: {report.author_department}</p>
+                <p className="text-xs text-muted-foreground mb-6 italic">Gonderen Bolumu: {report.author_department}</p>
 
                 <div className="flex flex-wrap gap-2 pt-4 border-t border-border">
                   <Button size="sm" variant="outline" className="gap-1 text-primary" onClick={() => {
@@ -281,10 +325,9 @@ export default function AdminDashboard() {
                     setRevealedStudent(null);
                     setRevealModalOpen(true);
                   }}>
-                    <Eye className="w-4 h-4" /> Kimliği Gör
+                    <Eye className="w-4 h-4" /> Kimligi Gor
                   </Button>
                   
-                  {/* UYARI BUTONU (Eğer zaten uyarılmışsa kapalı olur) */}
                   <Button 
                     size="sm" 
                     variant="outline" 
@@ -298,7 +341,7 @@ export default function AdminDashboard() {
                     }}
                   >
                     {report.is_warned ? (
-                      <><CheckCircle className="w-4 h-4" /> Uyarıldı</>
+                      <><CheckCircle className="w-4 h-4" /> Uyarildi</>
                     ) : (
                       <><UserMinus className="w-4 h-4" /> Uyar</>
                     )}
@@ -308,14 +351,14 @@ export default function AdminDashboard() {
                     setConfirmAction({ type: 'approve', postId: report.post_id });
                     setConfirmModalOpen(true);
                   }}>
-                    <CheckCircle className="w-4 h-4" /> Geri Yükle
+                    <CheckCircle className="w-4 h-4" /> Geri Yukle
                   </Button>
                   
                   <Button size="sm" variant="outline" className="gap-1 text-emergency hover:bg-red-50 border-red-200 hover:border-emergency" onClick={() => {
                     setConfirmAction({ type: 'delete', postId: report.post_id });
                     setConfirmModalOpen(true);
                   }}>
-                    <Trash2 className="w-4 h-4" /> Kaldır
+                    <Trash2 className="w-4 h-4" /> Kaldir
                   </Button>
                 </div>
               </motion.div>
@@ -323,12 +366,12 @@ export default function AdminDashboard() {
           )}
         </TabsContent>
 
-        {/* --- PDR REQUESTS TAB --- */}
+        {/* PDR Kimlik Talepleri Sekmesi */}
         <TabsContent value="pdr_requests" className="space-y-4 outline-none">
           {identityRequests.length === 0 ? (
             <div className="glass-card p-12 flex flex-col items-center justify-center text-center text-muted-foreground rounded-2xl border-dashed">
               <Search className="w-8 h-8 mb-3 opacity-50 text-muted-foreground" />
-              <span>Henüz PDR uzmanlarından gelen bir kimlik talebi bulunmuyor.</span>
+              <span>Henuz PDR uzmanlarindan gelen bir kimlik talebi bulunmuyor.</span>
             </div>
           ) : (
             identityRequests.map((req) => (
@@ -346,13 +389,13 @@ export default function AdminDashboard() {
                   
                   <div className="bg-background/50 p-4 rounded-xl border border-border">
                     <h4 className="font-bold text-xs text-muted-foreground uppercase mb-1 flex items-center gap-1">
-                      <MessageSquare className="w-3 h-3" /> PDR Uzmanının Gerekçesi:
+                      <MessageSquare className="w-3 h-3" /> PDR Uzmaninin Gerekcesi:
                     </h4>
                     <p className="text-sm text-foreground italic whitespace-pre-wrap">"{req.reason}"</p>
                   </div>
                   
                   <p className="text-xs font-mono text-muted-foreground bg-muted/50 p-2 rounded inline-block">
-                    Talep Eden PDR ID: <b>{req.pdr_id}</b> | Kaynak İçerik ID: <b>{req.comment_id ? `Yorum #${req.comment_id}` : `Post #${req.post_id}`}</b>
+                    Talep Eden PDR ID: <b>{req.pdr_id}</b> | Kaynak Icerik ID: <b>{req.comment_id ? `Yorum #${req.comment_id}` : `Post #${req.post_id}`}</b>
                   </p>
                 </div>
                 
@@ -371,12 +414,91 @@ export default function AdminDashboard() {
           )}
         </TabsContent>
 
-        {/* --- LOGS TAB TABLOSU --- */}
+        {/* PDR Yonetimi Sekmesi */}
+        <TabsContent value="pdr_management" className="space-y-4 outline-none">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            <div className="glass-card p-6 rounded-2xl border border-border h-max">
+              <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
+                <Shield className="w-5 h-5 text-primary" /> Yeni PDR Hesabi
+              </h3>
+              <form onSubmit={handleCreatePdr} className="space-y-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold uppercase text-muted-foreground">Email</label>
+                  <input 
+                    type="email" required
+                    className="w-full rounded-xl border border-input bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-primary/50"
+                    placeholder="ornek@arel.edu.tr"
+                    value={newPdrEmail} onChange={(e) => setNewPdrEmail(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold uppercase text-muted-foreground">Sifre</label>
+                  <input 
+                    type="password" required minLength={8}
+                    className="w-full rounded-xl border border-input bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-primary/50"
+                    placeholder="En az 8 karakter..."
+                    value={newPdrPassword} onChange={(e) => setNewPdrPassword(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold uppercase text-muted-foreground">Uzmanlik / Departman</label>
+                  <input 
+                    type="text" required
+                    className="w-full rounded-xl border border-input bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-primary/50"
+                    placeholder="Departman giriniz."
+                    value={newPdrDept} onChange={(e) => setNewPdrDept(e.target.value)}
+                  />
+                </div>
+                <Button type="submit" className="w-full font-bold" disabled={isCreatingPdr}>
+                  {isCreatingPdr ? <Loader2 className="w-4 h-4 animate-spin" /> : "PDR Hesabi Olustur"}
+                </Button>
+              </form>
+            </div>
+
+            <div className="md:col-span-2 glass-card rounded-2xl overflow-hidden border border-border">
+              <div className="p-4 border-b border-border bg-muted/30">
+                <h3 className="font-bold flex items-center gap-2">Mevcut PDR Uzmanlari ({pdrUsers.length})</h3>
+              </div>
+              <div className="overflow-x-auto custom-scrollbar p-2">
+                <table className="w-full text-sm text-left">
+                  <thead className="text-xs text-muted-foreground uppercase">
+                    <tr>
+                      <th className="px-4 py-3">ID</th>
+                      <th className="px-4 py-3">Email</th>
+                      <th className="px-4 py-3">Departman</th>
+                      <th className="px-4 py-3">Kayit Tarihi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {pdrUsers.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="text-center py-8 text-muted-foreground italic">Sistemde henuz PDR uzmani bulunmuyor.</td>
+                      </tr>
+                    ) : (
+                      pdrUsers.map((pdr) => (
+                        <tr key={pdr.user_id} className="hover:bg-muted/30 transition-colors">
+                          <td className="px-4 py-3 font-mono font-bold text-primary">#{pdr.user_id}</td>
+                          <td className="px-4 py-3 font-medium">{pdr.email}</td>
+                          <td className="px-4 py-3"><Badge variant="secondary">{pdr.department}</Badge></td>
+                          <td className="px-4 py-3 text-muted-foreground">{formatTime(pdr.created_at)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+          </div>
+        </TabsContent>
+
+        {/* Erisim Loglari Sekmesi */}
         <TabsContent value="logs" className="outline-none space-y-4">
           {accessLogs.length === 0 ? (
              <div className="glass-card p-12 flex flex-col items-center justify-center text-center text-muted-foreground rounded-2xl border-dashed">
                <Info className="w-8 h-8 mb-3 opacity-50" />
-               <span>Henüz kaydedilmiş bir erişim logu bulunmuyor.</span>
+               <span>Henuz kaydedilmis bir erisim logu bulunmuyor.</span>
              </div>
           ) : (
             <div className="glass-card rounded-2xl overflow-hidden border border-border">
@@ -386,9 +508,9 @@ export default function AdminDashboard() {
                     <tr>
                       <th className="px-6 py-4 font-bold">Tarih</th>
                       <th className="px-6 py-4 font-bold">Admin ID</th>
-                      <th className="px-6 py-4 font-bold">Öğrenci ID</th>
-                      <th className="px-6 py-4 font-bold">İçerik ID</th>
-                      <th className="px-6 py-4 font-bold">Erişim Gerekçesi</th>
+                      <th className="px-6 py-4 font-bold">Ogrenci ID</th>
+                      <th className="px-6 py-4 font-bold">Icerik ID</th>
+                      <th className="px-6 py-4 font-bold">Erisim Gerekcesi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -409,7 +531,7 @@ export default function AdminDashboard() {
         </TabsContent>
       </Tabs>
 
-      {/* --- ONAY MODALI (GERİ YÜKLE / SİL) --- */}
+      {/* Onay Modali */}
       <Dialog open={confirmModalOpen} onOpenChange={setConfirmModalOpen}>
         <DialogContent className="rounded-2xl max-w-sm">
           <DialogHeader>
@@ -421,40 +543,40 @@ export default function AdminDashboard() {
           <div className="py-4 space-y-4">
             <p className="text-sm text-muted-foreground">
               {confirmAction?.type === 'approve' 
-                ? "Bu içerik foruma geri yüklenecek ve tekrar görünür olacaktır." 
-                : "Bu içerik kalıcı olarak silinecektir. Bu işlem geri alınamaz!"}
+                ? "Bu icerik foruma geri yuklenecek ve tekrar gorunur olacaktir." 
+                : "Bu icerik kalici olarak silinecektir. Bu islem geri alinamaz!"}
             </p>
             <div className="flex gap-2 w-full pt-2">
-              <Button variant="outline" className="w-1/2" onClick={() => setConfirmModalOpen(false)}>İptal</Button>
+              <Button variant="outline" className="w-1/2" onClick={() => setConfirmModalOpen(false)}>Iptal</Button>
               <Button 
                 variant={confirmAction?.type === 'approve' ? 'default' : 'destructive'} 
                 className={`w-1/2 ${confirmAction?.type === 'approve' ? 'bg-green-600 hover:bg-green-700 text-white' : ''}`}
                 onClick={executeConfirmAction}
               >
-                {confirmAction?.type === 'approve' ? 'Geri Yükle' : 'Kalıcı Sil'}
+                {confirmAction?.type === 'approve' ? 'Geri Yukle' : 'Kalici Sil'}
               </Button>
             </div>
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* --- REVEAL IDENTITY MODAL --- */}
+      {/* Kimlik Ifsa Modali */}
       <Dialog open={revealModalOpen} onOpenChange={setRevealModalOpen}>
         <DialogContent className="rounded-2xl max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-emergency">
-              <ShieldAlert className="w-6 h-6" /> Kritik Kimlik Erişimi
+              <ShieldAlert className="w-6 h-6" /> Kritik Kimlik Erisimi
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             {!revealedStudent ? (
               <>
-                <p className="text-sm text-muted-foreground">Bu işlem sistem tarafından <b>loglanacaktır</b>. Sadece ciddi durumlarda kullanın.</p>
+                <p className="text-sm text-muted-foreground">Bu islem sistem tarafindan <b>loglanacaktir</b>. Sadece ciddi durumlarda kullanin.</p>
                 <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase">Erişim Nedeni (Min 10 Karakter):</label>
+                  <label className="text-xs font-bold uppercase">Erisim Nedeni (Min 10 Karakter):</label>
                   <textarea
                     className="w-full rounded-xl border border-input bg-background p-3 text-sm h-28 focus:ring-2 focus:ring-emergency/50 outline-none resize-none"
-                    placeholder="Örn: Ciddi ruh sağlığı endişesi nedeniyle müdahale gerekiyor..."
+                    placeholder="Orn: Ciddi ruh sagligi endisesi nedeniyle mudahale gerekiyor..."
                     value={revealReason}
                     onChange={(e) => setRevealReason(e.target.value)}
                   />
@@ -464,22 +586,22 @@ export default function AdminDashboard() {
                   variant="destructive" className="w-full font-bold h-12 rounded-xl transition-transform active:scale-95"
                   disabled={revealReason.length < 10} onClick={handleRevealIdentity}
                 >
-                  <Eye className="w-4 h-4 mr-2" /> Kimliği Görüntüle ve Logla
+                  <Eye className="w-4 h-4 mr-2" /> Kimligi Goruntule ve Logla
                 </Button>
               </>
             ) : (
               <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-emergency/5 border-2 border-emergency/20 p-5 rounded-2xl space-y-4 shadow-inner">
                 <div className="flex flex-col items-center justify-center gap-2 border-b border-emergency/20 pb-4">
                   <ShieldAlert className="w-8 h-8 text-emergency" />
-                  <h3 className="font-bold text-emergency tracking-widest">ÖĞRENCİ KİMLİK KARTI</h3>
+                  <h3 className="font-bold text-emergency tracking-widest">OGRENCI KIMLIK KARTI</h3>
                 </div>
                 
                 <div className="space-y-3 text-sm bg-background p-4 rounded-xl border border-emergency/10">
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Öğrenci ID:</span> <b className="font-mono">{revealedStudent.user_id}</b></div>
+                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Ogrenci ID:</span> <b className="font-mono">{revealedStudent.user_id}</b></div>
                   <div className="flex justify-between items-center"><span className="text-muted-foreground">Email:</span> <b>{revealedStudent.email}</b></div>
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Bölüm:</span> <b>{revealedStudent.department}</b></div>
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Sınıf:</span> <b>{revealedStudent.grade}. Sınıf</b></div>
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Sistemdeki Adı:</span> <b>{revealedStudent.anonymous_name}</b></div>
+                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Bolum:</span> <b>{revealedStudent.department}</b></div>
+                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Sinif:</span> <b>{revealedStudent.grade}. Sinif</b></div>
+                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Sistemdeki Adi:</span> <b>{revealedStudent.anonymous_name}</b></div>
                 </div>
                 <Button variant="outline" className="w-full mt-2" onClick={() => setRevealModalOpen(false)}>Sekmeyi Kapat</Button>
               </motion.div>
@@ -488,21 +610,21 @@ export default function AdminDashboard() {
         </DialogContent>
       </Dialog>
 
-      {/* --- WARNING MODAL --- */}
+      {/* Uyari Modali */}
       <Dialog open={warnModalOpen} onOpenChange={setWarnModalOpen}>
         <DialogContent className="rounded-2xl max-w-md border-orange-500/30">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-orange-500">
-              <UserMinus className="w-6 h-6" /> Kullanıcıyı Uyar
+              <UserMinus className="w-6 h-6" /> Kullaniciyi Uyar
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <p className="text-sm text-muted-foreground">Kullanıcıya kural ihlali bildirimi gönderilecek. <b>3 uyarıda otomatik banlanır.</b></p>
+            <p className="text-sm text-muted-foreground">Kullaniciya kural ihlali bildirimi gonderilecek. <b>3 uyarida otomatik banlanir.</b></p>
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase">Uyarı Nedeni (Min 5 Karakter):</label>
+              <label className="text-xs font-bold uppercase">Uyari Nedeni (Min 5 Karakter):</label>
               <textarea
                 className="w-full rounded-xl border border-input bg-background p-3 text-sm h-28 focus:ring-2 focus:ring-orange-500/50 outline-none resize-none"
-                placeholder="Örn: Küfürlü içerik kullanımı..."
+                placeholder="Orn: Kufurlu icerik kullanimi..."
                 value={warnReason}
                 onChange={(e) => setWarnReason(e.target.value)}
               />
@@ -511,7 +633,7 @@ export default function AdminDashboard() {
               className="w-full font-bold h-12 rounded-xl bg-orange-500 hover:bg-orange-600 text-white transition-transform active:scale-95"
               disabled={warnReason.length < 5} onClick={handleWarnUser}
             >
-              Uyarıyı Gönder ve Kaydet
+              Uyariyi Gonder ve Kaydet
             </Button>
           </div>
         </DialogContent>
@@ -535,7 +657,7 @@ function StatCard({ title, value, icon: Icon, color }: any) {
 }
 
 function formatTime(isoString: string) {
-  if (!isoString) return "Az önce";
+  if (!isoString) return "Az once";
   const date = new Date(isoString);
   return date.toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }

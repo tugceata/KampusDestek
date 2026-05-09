@@ -19,7 +19,7 @@ import { NavLink } from "@/components/NavLink";
 import {
   Home, MessageSquare, BookOpen, User, Heart, AlertTriangle,
   ChevronLeft, ChevronRight, PieChart, LogOut, MessageCircleHeart,
-  ShieldAlert, AlertOctagon, CheckCircle2, Loader2, Bell, Clock, XCircle
+  ShieldAlert, AlertOctagon, CheckCircle2, Loader2, Bell, Clock, XCircle, Eye, Lock
 } from "lucide-react";
 
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -145,6 +145,7 @@ function DashboardSidebar() {
 
 export default function DashboardLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const userRole = localStorage.getItem("userRole");
   const isAdmin = userRole === "admin";
   const isPdr = userRole === "pdr_uzmani";
@@ -155,15 +156,28 @@ export default function DashboardLayout() {
   const [warningOpen, setWarningOpen] = useState(false);
   const [isAcknowledging, setIsAcknowledging] = useState(false);
 
-  /* --- PDR Notification States --- */
+  /* --- PDR Notification & Reveal States --- */
   const [pdrNotificationsOpen, setPdrNotificationsOpen] = useState(false);
   const [pdrRequests, setPdrRequests] = useState<any[]>([]);
   const [loadingPdrRequests, setLoadingPdrRequests] = useState(false);
+  const [confirmingReveal, setConfirmingReveal] = useState<number | null>(null);
+  
+  // 💡 YENİ MANTIK: Sadece anlık olarak açık olan kimliği tutar (Modal kapanınca uçar)
+  const [currentlyViewing, setCurrentlyViewing] = useState<number | null>(null);
 
-  /* --- Check for Unread Warnings on Mount (For Students) --- */
+  // 💡 YENİ MANTIK: Görüntülenmiş ve "Tüketilmiş" kimlikleri tarayıcı hafızasında tutar
+  const [consumedRequests, setConsumedRequests] = useState<number[]>(() => {
+    const saved = localStorage.getItem("consumed_identities");
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  /* --- On Mount: Check Warnings (Students) & Fetch Notifications (PDR) --- */
   useEffect(() => {
     if (!isAdmin && !isPdr) {
       checkWarnings();
+    }
+    if (isPdr) {
+      fetchPdrNotifications(false);
     }
   }, [location.pathname]);
 
@@ -205,8 +219,8 @@ export default function DashboardLayout() {
   };
 
   /* --- Fetch PDR Notifications (Identity Requests) --- */
-  const fetchPdrNotifications = async () => {
-    setLoadingPdrRequests(true);
+  const fetchPdrNotifications = async (showLoader = true) => {
+    if (showLoader) setLoadingPdrRequests(true);
     try {
       const token = localStorage.getItem("token");
       const res = await axios.get(`${apiUrl}/api/pdr/identity-requests`, {
@@ -216,13 +230,24 @@ export default function DashboardLayout() {
     } catch (e) {
       console.error("Bildirimler çekilemedi.", e);
     } finally {
-      setLoadingPdrRequests(false);
+      if (showLoader) setLoadingPdrRequests(false);
     }
   };
 
-  const openPdrNotifications = () => {
-    setPdrNotificationsOpen(true);
-    fetchPdrNotifications();
+  // 💡 Görüntüle Butonuna Basıldığında Çalışacak Fonksiyon
+  const handleRevealIdentity = (id: number) => {
+    setCurrentlyViewing(id); // Anlık olarak ekranda göster
+    setConfirmingReveal(null); // Onay kutusunu kapat
+
+    // Aynı zamanda bu id'yi "Tüketilmişler" listesine ekle ki bir daha açılamasın
+    setConsumedRequests(prev => {
+      if (!prev.includes(id)) {
+        const updated = [...prev, id];
+        localStorage.setItem("consumed_identities", JSON.stringify(updated));
+        return updated;
+      }
+      return prev;
+    });
   };
 
   const handleLogout = () => {
@@ -233,11 +258,16 @@ export default function DashboardLayout() {
     navigate("/");
   };
 
+  // Zildeki kırmızı nokta için "Onaylanmış ama henüz tüketilmemiş" bildirim sayısı
+  const unreadPdrNotifications = pdrRequests.filter(
+    req => req.status === "onaylandi" && !consumedRequests.includes(req.id)
+  ).length;
+
   return (
     <SidebarProvider>
-      <div className="min-h-screen flex w-full">
+      <div className="min-h-screen flex w-full overflow-hidden">
         <DashboardSidebar />
-        <div className="flex-1 flex flex-col">
+        <div className="flex-1 flex flex-col min-w-0">
 
           <header className="h-14 flex items-center justify-between border-b border-border px-4 bg-background/80 backdrop-blur-sm sticky top-0 z-40">
             
@@ -249,7 +279,6 @@ export default function DashboardLayout() {
 
             <div className="flex items-center gap-3">
               
-              {/* Emergency Support Button (Student Only) */}
               {!(isAdmin || isPdr) && (
                 <Link
                   to="/dashboard/acil-destek"
@@ -260,23 +289,30 @@ export default function DashboardLayout() {
                 </Link>
               )}
 
-              {/* 🚀 YENİ: PDR UZMANI İÇİN BİLDİRİM ÇANI */}
+              {/* PDR UZMANI İÇİN BİLDİRİM ÇANI & BADGE */}
               {isPdr && (
                 <button
-                  onClick={openPdrNotifications}
+                  onClick={() => {
+                    setPdrNotificationsOpen(true);
+                    fetchPdrNotifications(true);
+                  }}
                   className="relative flex items-center justify-center w-10 h-10 rounded-full hover:bg-primary/10 transition-colors group"
                 >
                   <Bell className="w-5 h-5 text-foreground group-hover:text-primary transition-transform group-hover:scale-110" />
-                  {/* Eğer gösterişli bir kırmızı nokta istersen buraya div koyabiliriz */}
+                  
+                  {unreadPdrNotifications > 0 && (
+                    <span className="absolute top-2 right-2 flex h-2.5 w-2.5 translate-x-1 -translate-y-1">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emergency opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emergency border-2 border-background"></span>
+                    </span>
+                  )}
                 </button>
               )}
 
-              {/* Profile or Logout Button */}
               {!(isAdmin || isPdr) ? (
                 <Link 
                   to="/dashboard/profil"
                   className="relative flex items-center justify-center w-10 h-10 rounded-full bg-background border-2 border-primary overflow-hidden group hover:border-primary hover:bg-primary/10 hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-1 transition-all duration-300"
-                  title="Profilim"
                 >
                   <User className="w-5 h-5 text-foreground transition-transform duration-300 group-hover:scale-110 group-hover:text-primary" />
                 </Link>
@@ -286,7 +322,7 @@ export default function DashboardLayout() {
                   className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-destructive hover:bg-destructive/10 rounded-lg transition-colors border border-destructive/20 hover:border-destructive/50 ml-2"
                 >
                   <LogOut className="w-4 h-4" />
-                  Çıkış Yap
+                  <span className="hidden sm:inline-block">Çıkış Yap</span>
                 </button>
               )}
 
@@ -295,16 +331,26 @@ export default function DashboardLayout() {
             </div>
           </header>
           
-          <main className="flex-1 p-6 overflow-auto">
+          <main className="flex-1 p-6 overflow-x-hidden overflow-y-auto">
             <Outlet />
           </main>
 
         </div>
       </div>
 
-      {/* --- 🚀 PDR UZMANI BİLDİRİMLER MODALI --- */}
-      <Dialog open={pdrNotificationsOpen} onOpenChange={setPdrNotificationsOpen}>
-        <DialogContent className="rounded-3xl max-w-2xl max-h-[85vh] flex flex-col p-6">
+      {/* --- PDR UZMANI BİLDİRİMLER MODALI --- */}
+      <Dialog 
+        open={pdrNotificationsOpen} 
+        onOpenChange={(isOpen) => {
+          setPdrNotificationsOpen(isOpen);
+          // 💡 YENİ: Modal kapanınca anlık olarak açık olan kimliği sıfırla ki bir daha görünmesin.
+          if (!isOpen) {
+            setCurrentlyViewing(null);
+            setConfirmingReveal(null);
+          }
+        }}
+      >
+        <DialogContent className="rounded-3xl max-w-2xl max-h-[85vh] flex flex-col p-6 overflow-hidden">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-xl text-primary font-display">
               <Bell className="w-5 h-5" /> Kimlik Taleplerim
@@ -323,6 +369,11 @@ export default function DashboardLayout() {
                 const isApproved = req.status === "onaylandi";
                 const isRejected = req.status === "reddedildi";
                 const isPending = req.status === "beklemede";
+                
+                // Durum kontrolleri
+                const isConfirming = confirmingReveal === req.id;
+                const isCurrentlyActive = currentlyViewing === req.id;
+                const hasBeenConsumed = consumedRequests.includes(req.id);
 
                 return (
                   <div key={req.id} className={`p-4 rounded-2xl border transition-colors ${
@@ -343,7 +394,7 @@ export default function DashboardLayout() {
                         </span>
                       </div>
                       <span className="text-[10px] text-muted-foreground font-mono">
-                        Talep Tarihi: {new Date(req.created_at).toLocaleDateString('tr-TR')}
+                        {new Date(req.created_at).toLocaleDateString('tr-TR')}
                       </span>
                     </div>
 
@@ -351,14 +402,51 @@ export default function DashboardLayout() {
 
                     {/* EĞER ONAYLANDIYSA ÖĞRENCİ BİLGİLERİNİ GÖSTER */}
                     {isApproved && req.student_info && (
-                      <div className="mt-4 p-3 bg-background border border-green-500/30 rounded-xl space-y-2 shadow-inner">
-                        <h4 className="text-xs font-bold text-green-600 mb-2 border-b border-green-500/20 pb-1">KİMLİK BİLGİLERİ DEŞİFRE EDİLDİ</h4>
-                        <div className="text-sm grid grid-cols-2 gap-2">
-                          <div><span className="text-muted-foreground text-xs">Email:</span> <br/><b>{req.student_info.email}</b></div>
-                          <div><span className="text-muted-foreground text-xs">Bölüm:</span> <br/><b>{req.student_info.department}</b></div>
-                          <div><span className="text-muted-foreground text-xs">Sınıf:</span> <br/><b>{req.student_info.grade}. Sınıf</b></div>
-                          <div><span className="text-muted-foreground text-xs">Sistem Adı:</span> <br/><b>{req.student_info.anonymous_name}</b></div>
-                        </div>
+                      <div className="mt-4 p-3 bg-background border border-green-500/30 rounded-xl space-y-3 shadow-inner">
+                        <h4 className="text-xs font-bold text-green-600 mb-1 border-b border-green-500/20 pb-1">KİMLİK BİLGİLERİ ONAYLANDI</h4>
+                        
+                        {isCurrentlyActive ? (
+                          // 1. DURUM: Şu an aktif olarak inceleniyor
+                          <div className="text-sm grid grid-cols-2 gap-2 animate-in fade-in zoom-in duration-300">
+                            <div className="overflow-hidden"><span className="text-muted-foreground text-xs">Email:</span> <br/><b className="break-all">{req.student_info.email}</b></div>
+                            <div className="overflow-hidden"><span className="text-muted-foreground text-xs">Bölüm:</span> <br/><b className="break-words">{req.student_info.department}</b></div>
+                            <div><span className="text-muted-foreground text-xs">Sınıf:</span> <br/><b>{req.student_info.grade}. Sınıf</b></div>
+                            <div className="overflow-hidden"><span className="text-muted-foreground text-xs">Sistem Adı:</span> <br/><b className="break-words">{req.student_info.anonymous_name}</b></div>
+                          </div>
+                        ) : hasBeenConsumed ? (
+                          // 2. DURUM: Daha önce açılmış ve kapatılmış (İMHA EDİLDİ)
+                          <div className="bg-muted/50 p-3 rounded-lg border border-border text-center">
+                            <p className="text-xs text-muted-foreground flex items-center justify-center gap-2">
+                              <Lock className="w-4 h-4 shrink-0" />
+                              Bu kimlik bilgisi daha önce görüntülendi ve güvenlik sebebiyle imha edildi.
+                            </p>
+                          </div>
+                        ) : isConfirming ? (
+                          // 3. DURUM: Uyarıyı kabul etme ekranı
+                          <div className="bg-orange-500/10 p-3 rounded-lg border border-orange-500/20 space-y-3 animate-in fade-in duration-200">
+                            <p className="text-xs text-orange-600 font-medium flex items-start gap-2 leading-relaxed">
+                              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> 
+                              <span><b>Dikkat:</b> Bu bilgiler sadece 1 kez görüntülenebilir. Modalı kapattığınızda veya sayfayı yenilediğinizde kalıcı olarak gizlenecektir.</span>
+                            </p>
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              <Button size="sm" variant="outline" className="flex-1 whitespace-nowrap" onClick={() => setConfirmingReveal(null)}>
+                                İptal
+                              </Button>
+                              <Button size="sm" className="flex-1 bg-green-600 hover:bg-green-700 text-white gap-1 whitespace-nowrap" onClick={() => handleRevealIdentity(req.id)}>
+                                <Eye className="w-4 h-4" /> Görüntüle
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          // 4. DURUM: İlk tıklama butonu
+                          <Button 
+                            variant="outline" 
+                            className="w-full border-green-500/50 text-green-600 hover:bg-green-500/10 gap-2 font-semibold"
+                            onClick={() => setConfirmingReveal(req.id)}
+                          >
+                            <Lock className="w-4 h-4" /> Kimlik Bilgilerini Görüntüle
+                          </Button>
+                        )}
                       </div>
                     )}
 
@@ -373,7 +461,7 @@ export default function DashboardLayout() {
         </DialogContent>
       </Dialog>
 
-      {/* --- 🚀 ZORUNLU ÖĞRENCİ UYARI MODALI --- */}
+      {/* --- ZORUNLU ÖĞRENCİ UYARI MODALI --- */}
       <Dialog open={warningOpen} onOpenChange={setWarningOpen}>
         <DialogContent 
           onInteractOutside={(e) => e.preventDefault()} 
