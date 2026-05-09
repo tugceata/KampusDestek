@@ -1,6 +1,5 @@
 """
 KampusDestek - Veritabanı Modelleri
-
 SQLAlchemy ORM ile tanımlanmış tüm tablolar.
 """
 
@@ -9,7 +8,6 @@ from datetime import datetime, date, timezone
 import enum
 
 db = SQLAlchemy()
-
 
 #  ENUM TİPLERİ 
 
@@ -260,10 +258,11 @@ class Warning(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
     admin_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
     reason = db.Column(db.Text, nullable=False)
+    is_read = db.Column(db.Boolean, default=False) # 💡 YENİ EKLENDİ: Okundu bilgisi
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     def __repr__(self):
-        return f"<Warning user={self.user_id} by={self.admin_id}>"
+        return f"<Warning user={self.user_id} by={self.admin_id} read={self.is_read}>"
 
 
 #  KİMLİK TALEBİ 
@@ -274,7 +273,6 @@ class IdentityRequest(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="CASCADE"))
-    # --- YENİ EKLENEN SÜTUN: COMMENT_ID ---
     comment_id = db.Column(db.Integer, db.ForeignKey("forum_comments.id", ondelete="CASCADE"), nullable=True)
     requested_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
     reason = db.Column(db.String(500), nullable=False)

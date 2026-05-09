@@ -1,11 +1,10 @@
 from flask import Blueprint, request, jsonify
-from app.models import db, AuthUser, User, UserRole, AnonymousProfile
+from app.models import db, AuthUser, User, UserRole, AnonymousProfile, Warning # 💡 YENİ: Warning eklendi
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
 import bcrypt
 import random
 
 auth_bp = Blueprint('auth_bp', __name__)
-
 
 # ─────────────────────────────────────────
 # POST /api/auth/register
@@ -19,19 +18,15 @@ def register():
     department = (data.get("department") or "").strip()
     year       = data.get("year")
 
-    # 1) Email ve şifre zorunlu
     if not email or not password:
         return jsonify({"error": "Email ve şifre zorunludur."}), 400
 
-    # 2) Sadece @istanbularel.edu.tr kabul edilir
     if not email.endswith("@istanbularel.edu.tr"):
         return jsonify({"error": "Sadece @istanbularel.edu.tr uzantılı e-posta kabul edilir."}), 400
 
-    # 3) Şifre en az 8 karakter
     if len(password) < 8:
         return jsonify({"error": "Şifre en az 8 karakter olmalıdır."}), 400
 
-    # 4) Bölüm ve sınıf zorunlu (öğrenci için)
     if not department:
         return jsonify({"error": "Bölüm zorunludur."}), 400
 
@@ -42,22 +37,18 @@ def register():
     except (TypeError, ValueError):
         return jsonify({"error": "Sınıf 1-4 arasında olmalıdır."}), 400
 
-    # 5) Email daha önce kayıtlı mı?
     if AuthUser.query.filter_by(email=email).first():
         return jsonify({"error": "Bu e-posta adresi zaten kayıtlı."}), 409
 
-    # 6) Şifre hashleme
     password_hash = bcrypt.hashpw(
         password.encode("utf-8"),
         bcrypt.gensalt()
     ).decode("utf-8")
 
-    # 7) AuthUser oluştur
     auth_user = AuthUser(email=email, password_hash=password_hash)
     db.session.add(auth_user)
     db.session.flush()
 
-    # 8) User profili oluştur (herkes öğrenci)
     user = User(
         auth_id=auth_user.id,
         role=UserRole.ogrenci,
@@ -67,10 +58,8 @@ def register():
     db.session.add(user)
     db.session.flush()
 
-    # 9) Anonim profil oluştur (sistem otomatik atar)
     anonymous_name = f"Kullanıcı_{random.randint(10000, 99999)}"
 
-    # Duplicate kontrolü (çok düşük ihtimal ama güvenlik için)
     while AnonymousProfile.query.filter_by(anonymous_name=anonymous_name).first():
         anonymous_name = f"Kullanıcı_{random.randint(10000, 99999)}"
 
@@ -100,23 +89,19 @@ def login():
     email    = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
 
-    # 1) Email ve şifre zorunlu
     if not email or not password:
         return jsonify({"error": "Email ve şifre zorunludur."}), 400
 
-    # 2) Kullanıcı var mı?
     auth_user = AuthUser.query.filter_by(email=email).first()
     if not auth_user:
         return jsonify({"error": "E-posta veya şifre hatalı."}), 401
 
-    # 3) Şifre kontrolü
     if not bcrypt.checkpw(
         password.encode("utf-8"),
         auth_user.password_hash.encode("utf-8")
     ):
         return jsonify({"error": "E-posta veya şifre hatalı."}), 401
 
-    # 4) User ve anonim profil bilgilerini al
     user = auth_user.user
     if not user:
         return jsonify({"error": "Kullanıcı profili bulunamadı."}), 500
@@ -126,7 +111,6 @@ def login():
 
     anon = user.anonymous_profile
 
-    # 5) JWT token oluştur (identity = users.id)
     token = create_access_token(identity=str(user.id))
 
     return jsonify({
@@ -170,3 +154,51 @@ def get_me():
 @auth_bp.route("/test", methods=["GET"])
 def test():
     return jsonify({"message": "Auth route çalışıyor!"}), 200
+
+
+# ─────────────────────────────────────────
+# GET /api/auth/warnings/unread
+# Kullanıcının okumadığı (is_read=False) ilk uyarıyı getirir.
+# ─────────────────────────────────────────
+@auth_bp.route("/warnings/unread", methods=["GET"])
+@jwt_required()
+def get_unread_warnings():
+    user_id = int(get_jwt_identity())
+    
+    # Kullanıcının toplam aldığı uyarı sayısını bul (Kaç hakkı kaldığını göstermek için)
+    total_warnings = Warning.query.filter_by(user_id=user_id).count()
+    
+    # Henüz okumadığı en eski uyarıyı getir
+    unread_warning = Warning.query.filter_by(user_id=user_id, is_read=False).order_by(Warning.created_at.asc()).first()
+
+    if not unread_warning:
+        return jsonify({"has_unread": False, "total_warnings": total_warnings}), 200
+
+    return jsonify({
+        "has_unread": True,
+        "warning": {
+            "id": unread_warning.id,
+            "reason": unread_warning.reason,
+            "created_at": unread_warning.created_at.isoformat() if unread_warning.created_at else None
+        },
+        "total_warnings": total_warnings
+    }), 200
+
+
+# ─────────────────────────────────────────
+# POST /api/auth/warnings/<id>/read
+# Öğrenci uyarıyı okuduğunu onayladığında çalışır.
+# ─────────────────────────────────────────
+@auth_bp.route("/warnings/<int:warning_id>/read", methods=["POST"])
+@jwt_required()
+def mark_warning_read(warning_id):
+    user_id = int(get_jwt_identity())
+    warning = Warning.query.get(warning_id)
+
+    if not warning or warning.user_id != user_id:
+        return jsonify({"error": "Uyarı bulunamadı."}), 404
+
+    warning.is_read = True
+    db.session.commit()
+
+    return jsonify({"message": "Uyarı okundu olarak işaretlendi."}), 200
