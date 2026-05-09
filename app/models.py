@@ -1,6 +1,6 @@
 """
 KampusDestek - Veritabanı Modelleri
-SQLAlchemy ORM ile tanımlanmış tüm tablolar.
+Platformun PostgreSQL/SQLAlchemy ORM ile tanımlanmış tüm veri yapılarını içerir.
 """
 
 from flask_sqlalchemy import SQLAlchemy
@@ -9,7 +9,9 @@ import enum
 
 db = SQLAlchemy()
 
-#  ENUM TİPLERİ 
+# ==============================================================================
+# ENUM TİPLERİ
+# ==============================================================================
 
 class UserRole(enum.Enum):
     ogrenci = "ogrenci"
@@ -35,10 +37,12 @@ class IdentityRequestStatus(enum.Enum):
     reddedildi = "reddedildi"
 
 
-#  KİMLİK DOĞRULAMA 
+# ==============================================================================
+# KİMLİK DOĞRULAMA (AUTH)
+# ==============================================================================
 
 class AuthUser(db.Model):
-    """Giriş bilgileri tablosu."""
+    """Kullanıcı giriş bilgileri tablosu (Email, Şifre vb.)."""
     __tablename__ = "auth_users"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -53,10 +57,12 @@ class AuthUser(db.Model):
         return f"<AuthUser {self.email}>"
 
 
-#  KULLANICI 
+# ==============================================================================
+# KULLANICI & PROFİL 
+# ==============================================================================
 
 class User(db.Model):
-    """Kullanıcı profil tablosu. Rol, bölüm ve sınıf bilgileri."""
+    """Kullanıcının platformdaki rol, bölüm, sınıf gibi temel profil bilgileri."""
     __tablename__ = "users"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -81,11 +87,8 @@ class User(db.Model):
     def __repr__(self):
         return f"<User {self.id} role={self.role.value}>"
 
-
-#  ANONİM PROFİL 
-
 class AnonymousProfile(db.Model):
-    """Anonim profil bilgileri. Kimlik gizliliği için ayrı tablo."""
+    """Öğrencilerin forumda kimliklerini gizlemek için kullandıkları takma ad bilgileri."""
     __tablename__ = "anonymous_profiles"
 
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
@@ -97,10 +100,12 @@ class AnonymousProfile(db.Model):
         return f"<AnonymousProfile {self.anonymous_name}>"
 
 
-#  MOOD TRACKER 
+# ==============================================================================
+# DUYGU DURUMU & KRİZ TAKİBİ
+# ==============================================================================
 
 class MoodEntry(db.Model):
-    """Günlük ruh hali kayıtları. Günde bir kayıt."""
+    """Öğrencilerin günlük ruh hali (Mood) kayıtları."""
     __tablename__ = "mood_entries"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -118,11 +123,8 @@ class MoodEntry(db.Model):
     def __repr__(self):
         return f"<MoodEntry user={self.user_id} date={self.entry_date} mood={self.mood_value}>"
 
-
-#  KRİZ UYARILARI 
-
 class CrisisAlert(db.Model):
-    """7+ gün olumsuz mood tespit edildiğinde oluşturulan uyarı kaydı."""
+    """Üst üste düşük ruh hali bildiren öğrenciler için oluşturulan sistem uyarıları."""
     __tablename__ = "crisis_alerts"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -134,10 +136,12 @@ class CrisisAlert(db.Model):
         return f"<CrisisAlert user={self.user_id} resolved={self.resolved}>"
 
 
-#  FORUM 
+# ==============================================================================
+# FORUM & ETKİLEŞİM
+# ==============================================================================
 
 class ForumPost(db.Model):
-    """Forum paylaşımları."""
+    """Kullanıcılar tarafından oluşturulan ana tartışma başlıkları."""
     __tablename__ = "forum_posts"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -161,7 +165,7 @@ class ForumPost(db.Model):
 
 
 class ForumComment(db.Model):
-    """Forum yorumları."""
+    """Gönderilere yapılan yanıtlar."""
     __tablename__ = "forum_comments"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -176,7 +180,7 @@ class ForumComment(db.Model):
 
 
 class ForumVote(db.Model):
-    """Forum oyları (upvote). Kullanıcı başına post başına bir oy."""
+    """Gönderilere verilen beğeni (upvote) kayıtları."""
     __tablename__ = "forum_votes"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -192,10 +196,12 @@ class ForumVote(db.Model):
         return f"<ForumVote post={self.post_id} user={self.user_id}>"
 
 
-#  ŞİKAYETLER 
+# ==============================================================================
+# YÖNETİM & DİSİPLİN
+# ==============================================================================
 
 class Report(db.Model):
-    """İçerik şikayetleri. 3+ şikayette içerik otomatik gizlenir."""
+    """Kullanıcıların kural ihlali yapan içerikleri bildirmesi."""
     __tablename__ = "reports"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -212,10 +218,68 @@ class Report(db.Model):
         return f"<Report post={self.post_id} cat={self.category.value}>"
 
 
-#  BLOG 
+class Warning(db.Model):
+    """
+    Yöneticiler tarafından kullanıcılara iletilen uyarılar.
+    Aynı içerik (post/comment) üzerinden mükerrer uyarı yapılmasını engeller.
+    """
+    __tablename__ = "warnings"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
+    admin_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
+    
+    # İlgili içeriği referans alan alanlar (Mükerrer uyarıları engellemek için eklendi)
+    post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="SET NULL"), nullable=True)
+    comment_id = db.Column(db.Integer, db.ForeignKey("forum_comments.id", ondelete="SET NULL"), nullable=True)
+    
+    reason = db.Column(db.Text, nullable=False)
+    is_read = db.Column(db.Boolean, default=False) # Zorunlu uyarı modalı takibi
+    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+    def __repr__(self):
+        return f"<Warning user={self.user_id} by={self.admin_id} read={self.is_read}>"
+
+
+class IdentityRequest(db.Model):
+    """PDR uzmanlarının gerekli durumlarda öğrencilerin gerçek kimliklerini adminlerden talep etmesi."""
+    __tablename__ = "identity_requests"
+
+    id = db.Column(db.Integer, primary_key=True)
+    post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="CASCADE"))
+    comment_id = db.Column(db.Integer, db.ForeignKey("forum_comments.id", ondelete="CASCADE"), nullable=True)
+    requested_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
+    reason = db.Column(db.String(500), nullable=False)
+    status = db.Column(db.Enum(IdentityRequestStatus), default=IdentityRequestStatus.beklemede)
+    reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reviewed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+    def __repr__(self):
+        return f"<IdentityRequest post={self.post_id} status={self.status}>"
+
+
+class AdminAccessLog(db.Model):
+    """Admin kimlik ifşa logları. Veri gizliliği için her ifşa işlemi kayıt altına alınır."""
+    __tablename__ = "admin_access_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    admin_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
+    target_user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
+    post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="SET NULL"), nullable=True)
+    reason = db.Column(db.String(500), nullable=False)
+    accessed_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+    def __repr__(self):
+        return f"<AdminAccessLog admin={self.admin_id} target={self.target_user_id}>"
+
+
+# ==============================================================================
+# İÇERİK (BLOG & MOTİVASYON)
+# ==============================================================================
 
 class BlogPost(db.Model):
-    """PDR uzmanları tarafından oluşturulan blog yazıları."""
+    """PDR uzmanları tarafından hazırlanan bilgilendirici blog yazıları."""
     __tablename__ = "blog_posts"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -233,10 +297,8 @@ class BlogPost(db.Model):
         return f"<BlogPost {self.title[:30]}>"
 
 
-#  MOTIVASYON 
-
 class MotivationMessage(db.Model):
-    """Günlük motivasyon mesajları. 30 mesaj döngüsel olarak gösterilir."""
+    """Sistem tarafından öğrencilere günlük olarak gösterilen motivasyon mesajları."""
     __tablename__ = "motivation_messages"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -248,64 +310,8 @@ class MotivationMessage(db.Model):
         return f"<MotivationMessage {self.sort_order}>"
 
 
-#  UYARILAR 
-
-class Warning(db.Model):
-    """Admin tarafından kullanıcılara verilen uyarılar."""
-    __tablename__ = "warnings"
-
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
-    admin_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
-    reason = db.Column(db.Text, nullable=False)
-    is_read = db.Column(db.Boolean, default=False) # 💡 YENİ EKLENDİ: Okundu bilgisi
-    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
-
-    def __repr__(self):
-        return f"<Warning user={self.user_id} by={self.admin_id} read={self.is_read}>"
-
-
-#  KİMLİK TALEBİ 
-
-class IdentityRequest(db.Model):
-    """PDR uzmaninin adminden kimlik talep etmesi."""
-    __tablename__ = "identity_requests"
-
-    id = db.Column(db.Integer, primary_key=True)
-    post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="CASCADE"))
-    comment_id = db.Column(db.Integer, db.ForeignKey("forum_comments.id", ondelete="CASCADE"), nullable=True)
-    requested_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
-    reason = db.Column(db.String(500), nullable=False)
-    status = db.Column(db.Enum(IdentityRequestStatus), default=IdentityRequestStatus.beklemede)
-    reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    reviewed_at = db.Column(db.DateTime(timezone=True), nullable=True)
-    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
-
-    def __repr__(self):
-        return f"<IdentityRequest post={self.post_id} status={self.status}>"
-
-
-#  ADMİN ERİŞİM LOGLARI 
-
-class AdminAccessLog(db.Model):
-    """Admin kimlik erisimlerinin logu. Her erisim kayit altinda."""
-    __tablename__ = "admin_access_logs"
-
-    id = db.Column(db.Integer, primary_key=True)
-    admin_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
-    target_user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
-    post_id = db.Column(db.Integer, db.ForeignKey("forum_posts.id", ondelete="SET NULL"), nullable=True)
-    reason = db.Column(db.String(500), nullable=False)
-    accessed_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
-
-    def __repr__(self):
-        return f"<AdminAccessLog admin={self.admin_id} target={self.target_user_id}>"
-
-
-#  BAŞLANGIÇ VERİLERİ 
-
 def seed_motivation_messages():
-    """30 motivasyon mesajını veritabanına yükler (ilk kurulumda çalıştırılır)."""
+    """Veritabanı kurulumunda varsayılan 30 motivasyon mesajını yükler."""
     messages = [
         (1, "Bugün zor gelebilir, ama yarın bugünün gücüyle başlayacaksın."),
         (2, "Küçük adımlar da ilerlemedir. Kendine güven."),
