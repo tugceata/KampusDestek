@@ -1,15 +1,16 @@
+"""
+KampusDestek - Kimlik Dogrulama ve Profil Istatistikleri Modulu
+"""
+
 from flask import Blueprint, request, jsonify
-from app.models import db, AuthUser, User, UserRole, AnonymousProfile, Warning # 💡 YENİ: Warning eklendi
+from app.models import db, AuthUser, User, UserRole, AnonymousProfile, Warning, ForumPost, ForumComment, MoodEntry
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
+from datetime import date, timedelta
 import bcrypt
 import random
 
 auth_bp = Blueprint('auth_bp', __name__)
 
-# ─────────────────────────────────────────
-# POST /api/auth/register
-# Sadece öğrenci kaydı. PDR ve admin DBeaver'dan elle eklenir.
-# ─────────────────────────────────────────
 @auth_bp.route("/register", methods=["POST"])
 def register():
     data = request.get_json()
@@ -19,26 +20,26 @@ def register():
     year       = data.get("year")
 
     if not email or not password:
-        return jsonify({"error": "Email ve şifre zorunludur."}), 400
+        return jsonify({"error": "Email ve sifre zorunludur."}), 400
 
     if not email.endswith("@istanbularel.edu.tr"):
-        return jsonify({"error": "Sadece @istanbularel.edu.tr uzantılı e-posta kabul edilir."}), 400
+        return jsonify({"error": "Sadece @istanbularel.edu.tr uzantili e-posta kabul edilir."}), 400
 
     if len(password) < 8:
-        return jsonify({"error": "Şifre en az 8 karakter olmalıdır."}), 400
+        return jsonify({"error": "Sifre en az 8 karakter olmalidir."}), 400
 
     if not department:
-        return jsonify({"error": "Bölüm zorunludur."}), 400
+        return jsonify({"error": "Bolum zorunludur."}), 400
 
     try:
         grade_val = int(year)
         if grade_val not in [1, 2, 3, 4]:
             raise ValueError
     except (TypeError, ValueError):
-        return jsonify({"error": "Sınıf 1-4 arasında olmalıdır."}), 400
+        return jsonify({"error": "Sinif 1-4 arasinda olmalidir."}), 400
 
     if AuthUser.query.filter_by(email=email).first():
-        return jsonify({"error": "Bu e-posta adresi zaten kayıtlı."}), 409
+        return jsonify({"error": "Bu e-posta adresi zaten kayitli."}), 409
 
     password_hash = bcrypt.hashpw(
         password.encode("utf-8"),
@@ -58,10 +59,10 @@ def register():
     db.session.add(user)
     db.session.flush()
 
-    anonymous_name = f"Kullanıcı_{random.randint(10000, 99999)}"
+    anonymous_name = f"Kullanici_{random.randint(10000, 99999)}"
 
     while AnonymousProfile.query.filter_by(anonymous_name=anonymous_name).first():
-        anonymous_name = f"Kullanıcı_{random.randint(10000, 99999)}"
+        anonymous_name = f"Kullanici_{random.randint(10000, 99999)}"
 
     anon_profile = AnonymousProfile(
         user_id=user.id,
@@ -72,17 +73,12 @@ def register():
     db.session.commit()
 
     return jsonify({
-        "message": "Kayıt başarılı.",
+        "message": "Kayit basarili.",
         "user_id": user.id,
         "anonymous_name": anonymous_name
     }), 201
 
 
-# ─────────────────────────────────────────
-# POST /api/auth/login
-# Herkes aynı formdan giriş yapar.
-# Backend role göre frontend yönlendirir.
-# ─────────────────────────────────────────
 @auth_bp.route("/login", methods=["POST"])
 def login():
     data = request.get_json()
@@ -90,31 +86,30 @@ def login():
     password = data.get("password") or ""
 
     if not email or not password:
-        return jsonify({"error": "Email ve şifre zorunludur."}), 400
+        return jsonify({"error": "Email ve sifre zorunludur."}), 400
 
     auth_user = AuthUser.query.filter_by(email=email).first()
     if not auth_user:
-        return jsonify({"error": "E-posta veya şifre hatalı."}), 401
+        return jsonify({"error": "E-posta veya sifre hatali."}), 401
 
     if not bcrypt.checkpw(
         password.encode("utf-8"),
         auth_user.password_hash.encode("utf-8")
     ):
-        return jsonify({"error": "E-posta veya şifre hatalı."}), 401
+        return jsonify({"error": "E-posta veya sifre hatali."}), 401
 
     user = auth_user.user
     if not user:
-        return jsonify({"error": "Kullanıcı profili bulunamadı."}), 500
+        return jsonify({"error": "Kullanici profili bulunamadi."}), 500
 
     if user.is_banned:
-        return jsonify({"error": "Hesabınız askıya alındı. PDR birimiyle iletişime geçin."}), 403
+        return jsonify({"error": "Hesabiniz askiya alindi. PDR birimiyle iletisime gecin."}), 403
 
     anon = user.anonymous_profile
-
     token = create_access_token(identity=str(user.id))
 
     return jsonify({
-        "message": "Giriş başarılı.",
+        "message": "Giris basarili.",
         "token": token,
         "user_id": user.id,
         "role": user.role.value,
@@ -123,10 +118,6 @@ def login():
     }), 200
 
 
-# ─────────────────────────────────────────
-# GET /api/auth/me
-# Token ile mevcut kullanıcı bilgilerini döndürür.
-# ─────────────────────────────────────────
 @auth_bp.route("/me", methods=["GET"])
 @jwt_required()
 def get_me():
@@ -134,7 +125,7 @@ def get_me():
     user = User.query.get(int(user_id))
 
     if not user:
-        return jsonify({"error": "Kullanıcı bulunamadı."}), 404
+        return jsonify({"error": "Kullanici bulunamadi."}), 404
 
     anon = user.anonymous_profile
 
@@ -147,28 +138,11 @@ def get_me():
     }), 200
 
 
-# ─────────────────────────────────────────
-# GET /api/auth/test
-# API canlılık kontrolü
-# ─────────────────────────────────────────
-@auth_bp.route("/test", methods=["GET"])
-def test():
-    return jsonify({"message": "Auth route çalışıyor!"}), 200
-
-
-# ─────────────────────────────────────────
-# GET /api/auth/warnings/unread
-# Kullanıcının okumadığı (is_read=False) ilk uyarıyı getirir.
-# ─────────────────────────────────────────
 @auth_bp.route("/warnings/unread", methods=["GET"])
 @jwt_required()
 def get_unread_warnings():
     user_id = int(get_jwt_identity())
-    
-    # Kullanıcının toplam aldığı uyarı sayısını bul (Kaç hakkı kaldığını göstermek için)
     total_warnings = Warning.query.filter_by(user_id=user_id).count()
-    
-    # Henüz okumadığı en eski uyarıyı getir
     unread_warning = Warning.query.filter_by(user_id=user_id, is_read=False).order_by(Warning.created_at.asc()).first()
 
     if not unread_warning:
@@ -185,10 +159,6 @@ def get_unread_warnings():
     }), 200
 
 
-# ─────────────────────────────────────────
-# POST /api/auth/warnings/<id>/read
-# Öğrenci uyarıyı okuduğunu onayladığında çalışır.
-# ─────────────────────────────────────────
 @auth_bp.route("/warnings/<int:warning_id>/read", methods=["POST"])
 @jwt_required()
 def mark_warning_read(warning_id):
@@ -196,9 +166,93 @@ def mark_warning_read(warning_id):
     warning = Warning.query.get(warning_id)
 
     if not warning or warning.user_id != user_id:
-        return jsonify({"error": "Uyarı bulunamadı."}), 404
+        return jsonify({"error": "Uyari bulunamadi."}), 404
 
     warning.is_read = True
     db.session.commit()
 
-    return jsonify({"message": "Uyarı okundu olarak işaretlendi."}), 200
+    return jsonify({"message": "Uyari okundu olarak isaretlendi."}), 200
+
+
+# -------------------------------------------------------------------
+# GET /api/auth/profile-summary
+# 💡 YENI EKLENTILER: Artik post ve yorumlarin iceriklerini de donduruyor.
+# -------------------------------------------------------------------
+@auth_bp.route("/profile-summary", methods=["GET"])
+@jwt_required()
+def profile_summary():
+    user_id = int(get_jwt_identity())
+    user = User.query.get(user_id)
+
+    if not user:
+        return jsonify({"error": "Kullanici bulunamadi."}), 404
+
+    anon_profile = user.anonymous_profile
+
+    # 1. KULLANICI IÇERİKLERİNİ VE SAYILARINI ÇEK
+    user_posts = ForumPost.query.filter_by(user_id=user.id, is_deleted=False).order_by(ForumPost.created_at.desc()).all()
+    user_comments = ForumComment.query.filter_by(user_id=user.id, is_deleted=False).order_by(ForumComment.created_at.desc()).all()
+    total_moods = MoodEntry.query.filter_by(user_id=user.id).count()
+
+    # 2. SERİ (STREAK) HESAPLAMA
+    mood_dates = db.session.query(MoodEntry.entry_date).filter_by(user_id=user.id).order_by(MoodEntry.entry_date.desc()).all()
+    streak = 0
+    if mood_dates:
+        unique_dates = sorted(list(set([d[0] for d in mood_dates])), reverse=True)
+        today = date.today()
+        if unique_dates[0] == today or unique_dates[0] == today - timedelta(days=1):
+            streak = 1
+            current_date = unique_dates[0]
+            for i in range(1, len(unique_dates)):
+                if unique_dates[i] == current_date - timedelta(days=1):
+                    streak += 1
+                    current_date = unique_dates[i]
+                else:
+                    break
+
+    # 3. HAFTALIK MOOD VERİSİ
+    seven_days_ago = date.today() - timedelta(days=6)
+    weekly_entries = MoodEntry.query.filter(
+        MoodEntry.user_id == user.id,
+        MoodEntry.entry_date >= seven_days_ago
+    ).order_by(MoodEntry.entry_date.asc()).all()
+
+    weekly_data = [{"mood_value": e.mood_value, "entry_date": str(e.entry_date)} for e in weekly_entries]
+
+    # 4. POST VE YORUM İÇERİKLERİNİ HAZIRLA
+    posts_data = [{
+        "id": p.id,
+        "content": p.content,
+        "category": p.category.value if p.category else "duyuru",
+        "upvote_count": p.upvote_count,
+        "comment_count": p.comment_count,
+        "created_at": p.created_at.isoformat() if p.created_at else None
+    } for p in user_posts]
+
+    comments_data = [{
+        "id": c.id,
+        "post_id": c.post_id,
+        "content": c.content,
+        "created_at": c.created_at.isoformat() if c.created_at else None
+    } for c in user_comments]
+
+    return jsonify({
+        "user_info": {
+            "anonymous_name": anon_profile.anonymous_name if anon_profile else "Gizli Kullanici",
+            "department": user.department,
+            "grade": user.grade
+        },
+        "stats": {
+            "total_posts": len(user_posts),
+            "total_comments": len(user_comments),
+            "total_moods": total_moods,
+            "mood_streak": streak
+        },
+        "posts": posts_data,
+        "comments": comments_data,
+        "weekly_moods": weekly_data
+    }), 200
+
+@auth_bp.route("/test", methods=["GET"])
+def test():
+    return jsonify({"message": "Auth route calisiyor!"}), 200
