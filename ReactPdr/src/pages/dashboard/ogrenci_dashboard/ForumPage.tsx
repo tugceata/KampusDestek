@@ -361,7 +361,7 @@ export default function ForumPage() {
   });
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto space-y-6">
       
       {/* Yorumlar Modalı */}
       <Dialog open={commentModalOpen} onOpenChange={setCommentModalOpen}>
