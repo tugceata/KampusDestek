@@ -1,89 +1,347 @@
-# KampusDestek Backend
+# 💜 KampüsDestek
 
-Flask + PostgreSQL backend API
+**Üniversite PDR, Ruh Sağlığı ve Akran Dayanışma Platformu**
 
-## Kurulum
+KampüsDestek, üniversite öğrencilerinin ruh sağlığını desteklemek amacıyla geliştirilen anonim bir akran dayanışma platformudur. Öğrenciler günlük ruh hallerini takip edebilir, anonim olarak deneyimlerini paylaşabilir, kriz anlarında profesyonel destek kaynaklarına erişebilir ve PDR birimi tarafından hazırlanan içerikleri okuyabilir.
 
-### 1. PostgreSQL Veritabani
+> **Ders:** Yazılım Gereksinim Analizi & Yazılımda Çevik Yaklaşımlar  
+> **Öğretim Üyesi:** Dr. Öğr. Üyesi Sibel BİRTANE AKAR  
+> **Üniversite:** İstanbul Arel Üniversitesi — Bilgisayar Mühendisliği  
+> **Paydaş:** Arel Üniversitesi PDR Birimi — Yeliz Arda
 
-```bash
-# PostgreSQL'de veritabani olustur
-createdb kampusdestek
+---
 
-# Tablolari ve baslangic verilerini yukle
-psql -d kampusdestek -f schema.sql
+## Ekip
+
+| Ad Soyad | Rol | Sorumluluk |
+|----------|-----|------------|
+| Tuğçe Ata | Scrum Master | Sprint yönetimi, Jira takibi |
+| Sinem Karaaslan | Product Owner | Backlog yönetimi, kabul kriterleri, paydaş iletişimi, API review & test, kod destek |
+| Şüheda Nur Gül | Backend Developer | Flask API, PostgreSQL, JWT kimlik doğrulama |
+| Burç Perçin | Frontend Developer | React/TypeScript, Tailwind CSS, sayfa geliştirme |
+| Şevval Yıldız | Test & Tasarım | UML diyagramları, test senaryoları, manuel test |
+
+---
+
+## Teknoloji Stack
+
+| Katman | Teknoloji |
+|--------|-----------|
+| **Frontend** | React, TypeScript, Tailwind CSS, Recharts, Framer Motion |
+| **Backend** | Python Flask, SQLAlchemy ORM, Flask-JWT-Extended, Flask-Migrate |
+| **Veritabanı** | PostgreSQL |
+| **Kimlik Doğrulama** | JWT (JSON Web Token) + bcrypt şifre hashleme |
+| **Proje Yönetimi** | Jira (Scrum), GitHub |
+| **Tasarım** | Lovable (prototip), Draw.io (UML diyagramları) |
+| **Test** | Postman (API test), Manuel test senaryoları |
+
+---
+
+## 📁 Proje Yapısı
+
+```
+KampusDestek/
+├── app/
+│   ├── __init__.py          # Flask app factory, blueprint kayıtları
+│   ├── config.py            # Veritabanı ve JWT yapılandırması
+│   ├── models.py            # SQLAlchemy ORM modelleri (14 tablo)
+│   └── routes/
+│       ├── __init__.py
+│       ├── auth.py          # Kayıt, giriş, profil (JWT)
+│       ├── mood.py          # Mood kaydet, haftalık, alert
+│       ├── forum.py         # Post CRUD, upvote, yorum, şikayet
+│       ├── blog.py          # PDR blog yazıları CRUD
+│       ├── motivation.py    # Motivasyon mesajları
+│       ├── pdr.py           # PDR paneli, istatistik, kimlik talep
+│       ├── admin.py         # Admin moderasyon, PDR oluşturma, ban
+│       ├── quiz.py          # Kişilik testleri
+│       └── user.py          # Kullanıcı profil görüntüleme
+├── migrations/              # Alembic migration dosyaları
+├── .env                     # Ortam değişkenleri (gitignore'da)
+├── .env.example             # Örnek ortam değişkenleri
+├── .gitignore
+├── requirements.txt
+├── run.py                   # Uygulama başlatıcı
+└── README.md
 ```
 
-### 2. Python Bagimliliklari
+---
+
+## 🗄️ Veritabanı Şeması
+
+### Tablolar (14 tablo)
+
+| Tablo | Açıklama |
+|-------|----------|
+| `auth_users` | Giriş bilgileri (email, şifre hash) |
+| `users` | Kullanıcı profili (rol, bölüm, sınıf, ban durumu) |
+| `anonymous_profiles` | Anonim profil (otomatik atanan isim) |
+| `mood_entries` | Günlük ruh hali kayıtları (1-5, not) |
+| `crisis_alerts` | 7+ gün olumsuz mood uyarıları |
+| `forum_posts` | Forum paylaşımları (kategori, upvote, yorum sayısı) |
+| `forum_comments` | Forum yorumları |
+| `forum_votes` | Forum upvote kayıtları |
+| `reports` | İçerik şikayetleri (küfür, spam, zararlı tavsiye) |
+| `blog_posts` | PDR blog yazıları (başlık, slug, taslak/yayın) |
+| `motivation_messages` | 30 motivasyon mesajı (dinamik elle pdr düzenleyebilir) |
+| `warnings` | Admin uyarıları |
+| `identity_requests` | PDR kimlik talepleri (beklemede/onaylandı/reddedildi) |
+| `admin_access_logs` | Admin kimlik erişim logları |
+
+### Üç Katmanlı Anonimlik Mimarisi
+
+```
+auth_users (email, şifre)
+    ↓ bire-bir
+users (rol, bölüm, sınıf)
+    ↓ bire-bir
+anonymous_profiles (Kullanici_XXXXX)
+```
+
+Bu yapı sayesinde `auth_users` tablosuna erişen biri bile kimliği forum postlarına bağlayamaz.
+
+### ENUM Tipleri
+
+- **UserRole:** `ogrenci`, `pdr_uzmani`, `admin`
+- **ForumCategory:** `sinav_stresi`, `kariyer_kaygisi`, `akademik_destek`, `uyum`, `motivasyon`, `iliskiler`
+- **ReportCategory:** `kufur`, `spam`, `zararli_tavsiye`
+- **IdentityRequestStatus:** `beklemede`, `onaylandi`, `reddedildi`
+
+---
+
+## 🔌 API Endpoint'leri
+
+### Kimlik Doğrulama (`/api/auth`)
+
+| Method | Endpoint | Açıklama | Auth |
+|--------|----------|----------|------|
+| POST | `/register` | Öğrenci kaydı (@istanbularel.edu.tr) | ❌ |
+| POST | `/login` | Giriş, JWT token döner | ❌ |
+| GET | `/me` | Mevcut kullanıcı bilgisi | ✅ |
+| GET | `/test` | API canlılık kontrolü | ❌ |
+
+### Mood Tracker (`/api/mood`)
+
+| Method | Endpoint | Açıklama | Auth |
+|--------|----------|----------|------|
+| POST | `/` | Günlük mood kaydet/güncelle (1-5) | ✅ |
+| GET | `/weekly` | Son 7 günün mood verisi (grafik) | ✅ |
+| GET | `/alert` | 7+ gün olumsuz mood uyarı kontrolü | ✅ |
+| GET | `/test` | API canlılık kontrolü | ❌ |
+
+### Anonim Forum (`/api/forum`)
+
+| Method | Endpoint | Açıklama | Auth |
+|--------|----------|----------|------|
+| GET | `/posts` | Post listele (filtre, arama, sıralama, sayfalama) | ✅ |
+| POST | `/posts` | Yeni post oluştur | ✅ |
+| GET | `/posts/:id` | Post detay + yorumlar | ✅ |
+| DELETE | `/posts/:id` | Kendi postunu kaldır (soft delete) | ✅ |
+| POST | `/posts/:id/upvote` | Upvote toggle (ver/geri al) | ✅ |
+| POST | `/posts/:id/comments` | Yorum ekle | ✅ |
+| POST | `/posts/:id/report` | Şikayet bildir | ✅ |
+
+### Blog (`/api/blog`)
+
+| Method | Endpoint | Açıklama | Auth |
+|--------|----------|----------|------|
+| GET | `/posts` | Blog listele (kategori filtresi) | ✅ |
+| GET | `/posts/:id` | Blog detay | ✅ |
+| POST | `/posts` | Blog oluştur (PDR only) | ✅ PDR |
+| PUT | `/posts/:id` | Blog güncelle (PDR only) | ✅ PDR |
+| DELETE | `/posts/:id` | Blog sil (PDR only) | ✅ PDR |
+
+### Motivasyon (`/api/motivation`)
+
+| Method | Endpoint | Açıklama | Auth |
+|--------|----------|----------|------|
+| GET | `/today` | Günün motivasyon mesajı | ✅ |
+| GET | `/` | Tüm mesajları listele (PDR) | ✅ PDR |
+| POST | `/` | Yeni mesaj ekle (PDR) | ✅ PDR |
+| PUT | `/:id` | Mesaj güncelle (PDR) | ✅ PDR |
+| DELETE | `/:id` | Mesaj sil (PDR) | ✅ PDR |
+
+### PDR Paneli (`/api/pdr`)
+
+| Method | Endpoint | Açıklama | Auth |
+|--------|----------|----------|------|
+| GET | `/stats` | Anonim istatistikler | ✅ PDR |
+| POST | `/identity-request` | Kimlik talep et (admin onayı gerekir) | ✅ PDR |
+
+### Admin Paneli (`/api/admin`)
+
+| Method | Endpoint | Açıklama | Auth |
+|--------|----------|----------|------|
+| POST | `/create-pdr` | PDR uzmanı hesabı oluştur | ✅ Admin |
+| GET | `/pdr-users` | PDR uzmanlarını listele | ✅ Admin |
+| GET | `/reports` | Şikayet edilen postlar | ✅ Admin |
+| POST | `/reports/:id/approve` | Gizlemeyi kaldır | ✅ Admin |
+| DELETE | `/reports/:id` | Kalıcı sil | ✅ Admin |
+| POST | `/reveal/:post_id` | Kimlik erişim (loglanır, sebep zorunlu) | ✅ Admin |
+| GET | `/identity-requests` | PDR kimlik taleplerini listele | ✅ Admin |
+| POST | `/identity-requests/:id/review` | Talebi onayla/reddet | ✅ Admin |
+| POST | `/users/:id/warn` | Uyarı ver (3+ otomatik ban) | ✅ Admin |
+| POST | `/users/:id/ban` | Banla/ban kaldır | ✅ Admin |
+| GET | `/stats` | Sistem istatistikleri | ✅ Admin |
+
+### Kişilik Testleri (`/api/quiz`)
+
+| Method | Endpoint | Açıklama | Auth |
+|--------|----------|----------|------|
+| GET | `/list` | Mevcut testleri listele | ❌ |
+| GET | `/:quiz_id` | Test sorularını getir | ❌ |
+| POST | `/:quiz_id/submit` | Cevapları gönder, sonuç al | ❌ (opsiyonel) |
+
+### Acil Destek (`/api/emergency`)
+
+| Method | Endpoint | Açıklama | Auth |
+|--------|----------|----------|------|
+| GET | `/info` | Kriz hatları + nefes/grounding adımları | ❌ |
+
+---
+
+## 🚀 Kurulum
+
+### Gereksinimler
+
+- Python 3.10+
+- PostgreSQL 14+
+- Node.js 18+ (frontend için)
+- Git
+
+### Backend Kurulumu
 
 ```bash
+# 1. Repo'yu klonla
+git clone https://github.com/tugceata/KampusDestek.git
+cd KampusDestek
+
+# 2. Backend branch'ine geç
+git checkout suheda
+
+# 3. Bağımlılıkları kur
 pip install -r requirements.txt
-```
 
-### 3. Ortam Degiskenleri
+# 4. PostgreSQL'de veritabanı oluştur
+createdb -U postgres kampusdestek
 
-```bash
+# 5. .env dosyasını oluştur
 cp .env.example .env
-# .env dosyasini kendi bilgilerinize gore duzenleyin
+# .env dosyasını kendi bilgilerinle doldur
+
+# 6. Uygulamayı başlat
+python run.py
 ```
 
-### 4. Calistirma
+Uygulama `http://localhost:5000` adresinde çalışacaktır.
+
+### Frontend Kurulumu
 
 ```bash
-python app.py
+# Yeni terminal aç
+git checkout burc-frontend
+npm install
+npm run dev
 ```
 
-API http://localhost:5000 adresinde calisir.
+Frontend `http://localhost:5173` adresinde çalışacaktır.
 
-## API Endpoint'leri
+### Docker ile Kurulum (Opsiyonel)
 
-| Metot  | Endpoint                        | Aciklama                  | Auth |
-|--------|---------------------------------|---------------------------|------|
-| POST   | /api/auth/register              | Kayit                     | -    |
-| POST   | /api/auth/login                 | Giris                     | -    |
-| GET    | /api/auth/me                    | Kullanici bilgisi         | JWT  |
-| POST   | /api/mood                       | Mood kaydet               | JWT  |
-| GET    | /api/mood/weekly                | Haftalik mood             | JWT  |
-| GET    | /api/mood/alert                 | 7+ gun uyari kontrolu    | JWT  |
-| GET    | /api/forum/posts                | Postlari listele          | -    |
-| POST   | /api/forum/posts                | Yeni post                 | JWT  |
-| GET    | /api/forum/posts/:id            | Post detay + yorumlar     | -    |
-| POST   | /api/forum/posts/:id/upvote     | Upvote ver/geri al        | JWT  |
-| POST   | /api/forum/posts/:id/report     | Post bildir               | JWT  |
-| POST   | /api/forum/posts/:id/comments   | Yorum ekle                | JWT  |
-| GET    | /api/blog/posts                 | Blog listele              | -    |
-| GET    | /api/blog/posts/:id             | Blog detay                | -    |
-| POST   | /api/blog/posts                 | Blog olustur              | PDR  |
-| PUT    | /api/blog/posts/:id             | Blog guncelle             | PDR  |
-| DELETE | /api/blog/posts/:id             | Blog sil                  | PDR  |
-| GET    | /api/pdr/motivation/today       | Gunun motivasyon mesaji   | JWT  |
-| GET    | /api/pdr/stats                  | PDR istatistikleri        | PDR  |
-| GET    | /api/pdr/motivation             | Mesajlari listele         | PDR  |
-| POST   | /api/pdr/motivation             | Mesaj ekle                | PDR  |
-| PUT    | /api/pdr/motivation/:id         | Mesaj guncelle            | PDR  |
-| DELETE | /api/pdr/motivation/:id         | Mesaj sil                 | PDR  |
-| GET    | /api/admin/reports              | Sikayet listesi           | Admin|
-| POST   | /api/admin/reports/:id/approve  | Icerigi onayla            | Admin|
-| DELETE | /api/admin/reports/:id          | Icerigi sil               | Admin|
-| POST   | /api/admin/warnings             | Uyari ver                 | Admin|
-| GET    | /api/admin/stats                | Sistem istatistikleri     | Admin|
-| GET    | /api/emergency/info             | Acil destek bilgileri     | -    |
-
-## Proje Yapisi
-
+```bash
+docker compose up --build
 ```
-kampusdestek-backend/
-  app.py              # Ana Flask uygulamasi
-  schema.sql          # Veritabani semasi + baslangic verileri
-  requirements.txt    # Python bagimliliklari
-  .env.example        # Ortam degiskenleri sablonu
-  routes/
-    auth.py           # Kayit, giris, kullanici bilgisi
-    mood.py           # Mood kaydetme, haftalik grafik, uyari
-    forum.py          # Post, yorum, upvote, sikayet
-    blog.py           # Blog CRUD
-    pdr.py            # PDR paneli, motivasyon yonetimi
-    admin.py          # Moderasyon, uyari, istatistik
-  utils/
-    db.py             # Veritabani baglanti helper'lari
-```
+
+### Test Hesapları
+
+| Rol | Email | Şifre | Nasıl Oluşturulur |
+|-----|-------|-------|-------------------|
+| Öğrenci | ornek@istanbularel.edu.tr | Test1234! | Kayıt sayfasından |
+| PDR Uzmanı | pdr@arel.edu.tr | PdrSifre123 | Admin panelinden veya DBeaver'dan |
+| Admin | admin@arel.edu.tr | AdminSifre123 | DBeaver'dan elle |
+
+---
+
+## Güvenlik Özellikleri
+
+- **bcrypt** ile şifre hashleme (SHA yerine — salt ekliyor, brute force'a dayanıklı)
+- **JWT token** ile stateless kimlik doğrulama (24 saat geçerli)
+- **Üç katmanlı anonimlik** — email, isim, sınıf hiçbir yerde görünmez
+- **Domain kontrolü** — sadece @istanbularel.edu.tr ile kayıt
+- **Rol bazlı erişim** — öğrenci, PDR, admin ayrı yetkiler
+- **Otomatik moderasyon** — 3+ şikayet alan içerik otomatik gizlenir
+- **Kimlik erişim logu** — admin kimlik bilgisine eriştiğinde sebep zorunlu, log tutulur
+- **Otomatik ban** — 3+ uyarı alan hesap otomatik askıya alınır
+- **Kendini şikayet engeli** — kullanıcı kendi postunu şikayet edemez
+- **.env güvenliği** — hassas bilgiler .gitignore'da, repo'ya push edilmez
+
+---
+
+## 📊 Sprint Planlaması
+
+| Sprint | Süre | SP | Kapsam | Durum |
+|--------|------|----|--------|-------|
+| Sprint 1 | 2 hafta | 16 | Auth + Mood Tracker | ✅ Tamamlandı |
+| Sprint 2 | 2 hafta | 29 | Forum + Acil Destek + Mood Alert | ✅ Tamamlandı |
+| Sprint 3 | 2 hafta | 31 | Blog + Motivasyon + PDR Panel + Admin Panel | ✅ Tamamlandı |
+| Sprint 4 | 2 hafta | — | Kişilik Testleri + İyileştirme + KVKK | 🔄 Devam Ediyor |
+
+**Toplam:** 18 User Story, 76+ Story Point, 4 Sprint
+
+---
+
+## Paydaş İletişimi
+
+Proje boyunca Arel Üniversitesi PDR Birimi'nden **Yeliz Arda** ile 5 görüşme gerçekleştirildi:
+
+1. Proje tanıtımı ve işbirliği teklifi
+2. Ekip tanıtımı, anonimlik ve etik çerçeve
+3. İlk prototip demo, blog ve motivasyon planlama
+4. Sprint 2 demo, forum ve acil destek gösterimi
+5. Final demo, tüm modüller, gelecek planlama
+
+Her görüşmede alınan geri bildirimler sprint planlamasına yansıtılmıştır.
+
+---
+
+## Özellikler
+
+### Öğrenci
+- Arel maili ile anonim kayıt/giriş
+- Günlük mood takibi (5 emoji + not)
+- Haftalık mood grafiği
+- 7+ gün olumsuz mood uyarısı
+- Anonim forum (soru/deneyim paylaşma)
+- Upvote ve yorum sistemi
+- İçerik şikayet mekanizması
+- Acil destek (nefes egzersizi, grounding, kriz hatları)
+- Günlük motivasyon mesajı
+- PDR blog yazılarını okuma
+- Kişilik testleri (stres, iletişim, sınav kaygısı)
+
+### PDR Uzmanı
+- Anonim öğrenci istatistikleri
+- Blog yazısı oluşturma/yönetme
+- Forumda duyuru paylaşma
+- Kimlik talep sistemi (admin onayı ile)
+- Motivasyon mesajı yönetimi
+
+### Admin
+- Şikayet edilen içerik moderasyonu
+- PDR uzmanı hesap oluşturma
+- Kimlik erişim (loglanır, sebep zorunlu)
+- Kullanıcı uyarı sistemi (3+ otomatik ban)
+- Manuel ban/ban kaldır
+- Sistem kullanım istatistikleri
+
+---
+
+## 📄 Lisans
+
+Bu proje İstanbul Arel Üniversitesi Bilgisayar Mühendisliği bölümü ders projesi kapsamında geliştirilmiştir.
+
+---
+
+<p align="center">
+  <strong>Yalnız Değilsin. KampüsDestek Yanında.</strong>
+</p>
