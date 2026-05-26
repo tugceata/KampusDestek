@@ -76,7 +76,8 @@ def get_posts():
             "comment_count": post.comment_count,
             "created_at": post.created_at.isoformat() if post.created_at else None,
             "is_upvoted_by_user": post.id in upvoted_post_ids,
-            "is_pdr_announcement": post.is_pdr_announcement
+            "is_pdr_announcement": post.is_pdr_announcement,
+            "author_avatar_id": post.user.avatar_id if post.user and post.user.avatar_id else "default-student"
         })
 
     return jsonify({
@@ -182,7 +183,8 @@ def create_post():
             "upvote_count": new_post.upvote_count,
             "comment_count": new_post.comment_count,
             "created_at": new_post.created_at.isoformat(),
-            "is_pdr_announcement": new_post.is_pdr_announcement
+            "is_pdr_announcement": new_post.is_pdr_announcement,
+            "author_avatar_id": author.avatar_id if author and author.avatar_id else "default-student"
         }
     }), 201
 
@@ -215,7 +217,8 @@ def get_post_detail(post_id):
             "id": comment.id,
             "author_department": comment_author_dept,
             "content": comment.content,
-            "created_at": comment.created_at.isoformat() if comment.created_at else None
+            "created_at": comment.created_at.isoformat() if comment.created_at else None,
+            "author_avatar_id": comment.user.avatar_id if comment.user and comment.user.avatar_id else "default-student"
         })
 
     return jsonify({
@@ -228,6 +231,7 @@ def get_post_detail(post_id):
         "created_at": post.created_at.isoformat() if post.created_at else None,
         "is_upvoted_by_user": is_upvoted,
         "is_pdr_announcement": post.is_pdr_announcement,
+        "author_avatar_id": post.user.avatar_id if post.user and post.user.avatar_id else "default-student",
         "comments": comments_data
     }), 200
 
@@ -268,7 +272,8 @@ def add_comment(post_id):
             "id": new_comment.id,
             "author_department": author_department,
             "content": new_comment.content,
-            "created_at": new_comment.created_at.isoformat()
+            "created_at": new_comment.created_at.isoformat(),
+            "author_avatar_id": author.avatar_id if author and author.avatar_id else "default-student"
         }
     }), 201
 

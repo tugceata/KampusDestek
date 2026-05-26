@@ -27,6 +27,8 @@ def create_app():
     from app.routes.forum import forum_bp
     from app.routes.blog import blog_bp
     from app.routes.motivation import motivation_bp
+    from app.routes.user_features import user_features_bp
+    from app.routes.quiz import quiz_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(mood_bp, url_prefix="/api/mood")
@@ -34,6 +36,8 @@ def create_app():
     app.register_blueprint(forum_bp, url_prefix="/api/forum")
     app.register_blueprint(blog_bp, url_prefix="/api/blog")
     app.register_blueprint(motivation_bp, url_prefix="/api/motivation")
+    app.register_blueprint(user_features_bp, url_prefix='/api/user')
+    app.register_blueprint(quiz_bp, url_prefix='/api/quiz')
     
     from app.routes.pdr import pdr_bp
     app.register_blueprint(pdr_bp, url_prefix="/api/pdr")

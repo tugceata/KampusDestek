@@ -240,7 +240,9 @@ def profile_summary():
         "user_info": {
             "anonymous_name": anon_profile.anonymous_name if anon_profile else "Gizli Kullanici",
             "department": user.department,
-            "grade": user.grade
+            "grade": user.grade,
+            "avatar_id": user.avatar_id,             # YENİ EKLENDİ
+            "earned_badges": user.earned_badges.split(',') if user.earned_badges else [] # YENİ EKLENDİ
         },
         "stats": {
             "total_posts": len(user_posts),

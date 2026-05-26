@@ -72,6 +72,9 @@ class User(db.Model):
     grade = db.Column(db.Integer)
     is_banned = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    
+    avatar_id = db.Column(db.String(50), nullable=True, default='default-student')
+    earned_badges = db.Column(db.Text, nullable=True, default='')
 
     anonymous_profile = db.relationship("AnonymousProfile", backref="user", uselist=False, cascade="all, delete-orphan")
     mood_entries = db.relationship("MoodEntry", backref="user", cascade="all, delete-orphan")
