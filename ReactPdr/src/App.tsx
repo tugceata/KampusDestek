@@ -22,9 +22,12 @@ import BlogPage from "./pages/dashboard/ogrenci_dashboard/BlogPage";
 import EmergencyPage from "./pages/dashboard/ogrenci_dashboard/EmergencyPage";
 import ProfilePage from "./pages/dashboard/ogrenci_dashboard/ProfilePage";
 
-// -- YENİ: Admin Sayfaları --
-// (Dosya yolunu kendi klasör yapına göre ayarlamayı unutma kanka)
+// -- Admin Sayfaları --
 import AdminDashboard from "./pages/dashboard/admin_dashboard/AdminDashboard";
+
+// -- Test / Quiz Sayfaları --
+import QuizListPage from "@/pages/QuizListPage";
+import QuizPage from "@/pages/QuizPage";
 
 // -- Güvenlik Bileşeni --
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -39,12 +42,20 @@ const App = () => (
       <BrowserRouter>
         <Routes>
           
-          {/*HERKESE AÇIK SAYFALAR */}
+          {/* HERKESE AÇIK SAYFALAR */}
           <Route path="/" element={<Index />} />
           <Route path="/giris" element={<LoginPage />} />
           <Route path="/kayit" element={<RegisterPage />} />
 
-          {/*ÖĞRENCİLERE ÖZEL SAYFALAR */}
+          {/* ORTAK KORUMALI SAYFALAR (Öğrenci, PDR Uzmanı ve Admin Görebilir) */}
+          <Route element={<ProtectedRoute allowedRoles={["ogrenci", "pdr_uzmani", "admin"]} />}>
+            <Route element={<DashboardLayout />}>
+              <Route path="/testler" element={<QuizListPage />} />
+              <Route path="/testler/:quizId" element={<QuizPage />} />
+            </Route>
+          </Route>
+
+          {/* ÖĞRENCİLERE ÖZEL SAYFALAR */}
           <Route element={<ProtectedRoute allowedRoles={["ogrenci"]} />}>
             <Route path="/dashboard" element={<DashboardLayout />}>
               <Route index element={<DashboardHome />} />
@@ -56,7 +67,7 @@ const App = () => (
             </Route>
           </Route>
 
-          {/*PDR UZMANI VE ADMİN'E ÖZEL SAYFALAR */}
+          {/* PDR UZMANI VE ADMİN'E ÖZEL SAYFALAR */}
           <Route element={<ProtectedRoute allowedRoles={["pdr_uzmani", "admin"]} />}>
             <Route path="/pdr-dashboard" element={<DashboardLayout />}>
               <Route index element={<PdrDashboard />} />
@@ -66,15 +77,14 @@ const App = () => (
             </Route>
           </Route>
 
-          {/*ADMİN'E ÖZEL SAYFALAR */}
+          {/* ADMİN'E ÖZEL SAYFALAR */}
           <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
             <Route path="/admin-dashboard" element={<DashboardLayout />}>
-              {/* index, /admin-dashboard adresine girildiğinde direkt AdminDashboard'u açar */}
               <Route index element={<AdminDashboard />} />
             </Route>
           </Route>
 
-          {/*BULUNAMADI SAYFASI */}
+          {/* BULUNAMADI SAYFASI */}
           <Route path="*" element={<NotFound />} />
           
         </Routes>

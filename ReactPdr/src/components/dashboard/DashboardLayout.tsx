@@ -19,7 +19,8 @@ import { NavLink } from "@/components/NavLink";
 import {
   Home, MessageSquare, BookOpen, User, Heart, AlertTriangle,
   ChevronLeft, ChevronRight, PieChart, LogOut, MessageCircleHeart,
-  ShieldAlert, AlertOctagon, CheckCircle2, Loader2, Bell, Clock, XCircle, Eye, Lock
+  ShieldAlert, AlertOctagon, CheckCircle2, Loader2, Bell, Clock, XCircle, Eye, Lock,
+  ClipboardList // 🆕 Testler butonu için eklendi
 } from "lucide-react";
 
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -31,6 +32,7 @@ const studentNavItems = [
   { title: "Ana Sayfa", url: "/dashboard", icon: Home },
   { title: "Anonim Destek", url: "/dashboard/forum", icon: MessageSquare },
   { title: "Blog", url: "/dashboard/blog", icon: BookOpen },
+  { title: "Testler", url: "/testler", icon: ClipboardList }, // 🆕 Eklendi
 ];
 
 const pdrNavItems = [
@@ -38,12 +40,14 @@ const pdrNavItems = [
   { title: "Anonim Destek", url: "/pdr-dashboard/forum", icon: MessageSquare },
   { title: "Blog Yönetimi", url: "/pdr-dashboard/blog", icon: BookOpen }, 
   { title: "Motivasyon Mesajları", url: "/pdr-dashboard/motivation", icon: MessageCircleHeart },
+  { title: "Testler", url: "/testler", icon: ClipboardList }, // 🆕 Eklendi
 ];
 
 const adminNavItems = [
   { title: "Sistem Yönetimi", url: "/admin-dashboard", icon: ShieldAlert },
   { title: "PDR İstatistikleri", url: "/pdr-dashboard", icon: PieChart }, 
   { title: "Anonim Destek", url: "/pdr-dashboard/forum", icon: MessageSquare },
+  { title: "Testler", url: "/testler", icon: ClipboardList }, // 🆕 Eklendi
 ];
 
 function DashboardSidebar() {
@@ -96,7 +100,9 @@ function DashboardSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {navItems.map((item) => {
-                const isActive = location.pathname === item.url;
+                // 💡 Alt yolları da aktif saymak için startsWith kullanabiliriz (Örn: /testler/1)
+                const isActive = location.pathname === item.url || (item.url !== "/dashboard" && item.url !== "/pdr-dashboard" && item.url !== "/admin-dashboard" && location.pathname.startsWith(item.url));
+                
                 return (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton asChild>

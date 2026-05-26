@@ -1,7 +1,9 @@
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Shield, Heart, Users, MessageCircle, Sparkles } from "lucide-react";
+import { Shield, Heart, Users, MessageSquare, Sparkles, ArrowUp, Flag } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import Avatar from "@/components/Avatar";
 
 export function LandingHero() {
   // Animasyon varyantları (Kademeli yüklenme için)
@@ -20,7 +22,7 @@ export function LandingHero() {
 
   return (
     <section className="relative min-h-[90vh] flex items-center pt-24 pb-20 px-4 overflow-hidden bg-gradient-to-br from-purple-50 via-white to-purple-50/50 dark:from-background dark:via-background dark:to-muted/30">
-      {/* İnce Izgara (Grid) ve Dekoratif Işıklar */}
+      {/* İnce Izgara ve Işıklar */}
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] dark:bg-[linear-gradient(to_right,#ffffff0a_1px,transparent_1px),linear-gradient(to_bottom,#ffffff0a_1px,transparent_1px)] bg-[size:24px_24px]" />
       <div className="absolute top-0 right-0 -translate-y-12 translate-x-1/3 w-[800px] h-[800px] bg-primary/5 dark:bg-primary/10 rounded-full blur-[120px] pointer-events-none" />
       <div className="absolute bottom-0 left-0 translate-y-1/3 -translate-x-1/3 w-[600px] h-[600px] bg-primary/5 dark:bg-primary/10 rounded-full blur-[100px] pointer-events-none" />
@@ -28,7 +30,7 @@ export function LandingHero() {
       <div className="container mx-auto relative z-10">
         <div className="grid lg:grid-cols-2 gap-12 lg:gap-8 items-center">
 
-          {/* SOL KOLON - Vurgu Metinleri ve Butonlar */}
+          {/* SOL KOLON */}
           <motion.div
             variants={containerVariants}
             initial="hidden"
@@ -56,12 +58,11 @@ export function LandingHero() {
               <Button variant="hero" size="lg" className="h-14 px-8 text-lg rounded-2xl shadow-lg shadow-primary/25 hover:scale-105 transition-transform" asChild>
                 <Link to="/kayit">Arel Mail ile Kayıt Ol</Link>
               </Button>
-              <Button variant="hero-outline" size="lg" className="h-14 px-8 text-lg rounded-2xl bg-white/50 dark:bg-card/50 backdrop-blur-sm hover:shadow-lg hover:shadow-primary/25 hover:-translate-y-1 dark:hover:shadow-primary/20 hover:-translate-y-1" asChild>
+              <Button variant="hero-outline" size="lg" className="h-14 px-8 text-lg rounded-2xl bg-white/50 dark:bg-card/50 backdrop-blur-sm hover:shadow-lg hover:shadow-primary/25 hover:-translate-y-1 dark:hover:shadow-primary/20 transition-transform" asChild>
                 <Link to="/giris">Giriş Yap</Link>
               </Button>
             </motion.div>
 
-            {/* İkonlu Özellik Listesi (Yatay Bar Şeklinde) */}
             <motion.div variants={itemVariants} className="flex items-center gap-6 mt-12 text-muted-foreground border-t border-border/50 dark:border-border pt-8 max-w-md">
               <div className="flex flex-col gap-1">
                 <Heart className="w-5 h-5 text-rose-500 dark:text-rose-400 mb-1" />
@@ -80,59 +81,95 @@ export function LandingHero() {
             </motion.div>
           </motion.div>
 
-          {/* SAĞ KOLON - Dinamik Topluluk Kartları (Mock UI) */}
+          {/* SAĞ KOLON - Dinamik Topluluk Kartları */}
           <div className="relative hidden lg:block h-[500px] w-full">
             
-            {/* 1. Anonim Öğrenci Kartı */}
+            {/* 1. Gönderi Kartı: Sınav Stresi */}
             <motion.div
               initial={{ opacity: 0, x: 50, y: -20 }}
               animate={{ opacity: 1, x: 0, y: 0 }}
               transition={{ duration: 0.8, delay: 0.4, type: "spring" }}
-              className="absolute top-10 right-10 w-80 bg-white/80 dark:bg-card/80 backdrop-blur-md border border-white/40 dark:border-border/50 p-5 rounded-2xl shadow-xl shadow-purple-900/5 dark:shadow-none z-20 hover:-translate-y-2 transition-transform cursor-default"
+              className="absolute top-4 right-2 w-[520px] glass-card border-l-4 border-l-primary bg-white/95 dark:bg-card/95 rounded-2xl p-6 shadow-xl hover:shadow-2xl hover:-translate-y-2 hover:scale-[1.02] transition-all duration-300 shadow-purple-900/5 dark:shadow-none z-20 cursor-default"
             >
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-8 h-8 rounded-full bg-rose-100 dark:bg-rose-500/20 flex items-center justify-center">
-                  <span className="text-rose-500 dark:text-rose-400 text-xs font-bold">A</span>
+              <div className="flex items-start gap-4">
+                {/* Sol Taraf: Oy */}
+                <div className="flex flex-col items-center gap-1 mt-1">
+                  <div className="text-primary"><ArrowUp className="w-5 h-5" /></div>
+                  <span className="text-sm font-bold text-primary">12</span>
                 </div>
-                <div>
-                  <p className="text-xs font-semibold text-foreground">Anonim Öğrenci</p>
-                  <p className="text-[10px] text-muted-foreground">2 saat önce</p>
+                
+                {/* Sağ Taraf: İçerik */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-3 flex-wrap">
+                    <Badge variant="secondary" className="text-xs rounded-full bg-primary/10 text-primary border-none hover:bg-primary/25">Sınav Stresi</Badge>
+                  </div>
+                  
+                  <p className="text-foreground leading-relaxed mb-4 text-[15px]">
+                    Vize haftası geldi çattı ama hiçbir konuyu yetiştiremedim. Ders çalışmak için masaya oturuyorum ama 10 dakika sonra yoğun bir kaygı basıyor. Benim gibi hisseden var mı?
+                  </p>
+                  
+                  {/* Meta Satırı */}
+                  <div className="flex items-center text-[13px] text-muted-foreground mt-2">
+                    <Avatar avatarId="slayer" size="xs" />
+                    <span className="font-medium text-foreground/80 ml-2">Psikoloji</span>
+                    <span className="ml-3">26 May 14:13</span>
+                    
+                    <div className="flex items-center gap-1.5 ml-4">
+                      <MessageSquare className="w-4 h-4" />
+                      <span className="font-medium">8 Yorum</span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 ml-auto">
+                      <Flag className="w-4 h-4" />
+                      <span className="font-medium">Bildir</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <p className="text-sm text-foreground/80 dark:text-foreground/90 mb-4 font-medium">
-                "Vize haftası stresini nasıl yönetiyorsunuz? Kendimi çok tükenmiş hissediyorum..."
-              </p>
-              <div className="flex gap-3">
-                <span className="inline-flex items-center gap-1 text-xs text-primary bg-primary/10 px-2 py-1 rounded-md font-medium">
-                  <Heart className="w-3 h-3" /> 24 Destek
-                </span>
-                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground bg-secondary/10 dark:bg-muted px-2 py-1 rounded-md">
-                  <MessageCircle className="w-3 h-3" /> 8 Yanıt
-                </span>
               </div>
             </motion.div>
 
-            {/* 2. PDR Uzmanı Yanıt Kartı */}
+            {/* 2. Gönderi Kartı: Motivasyon */}
             <motion.div
               initial={{ opacity: 0, x: 50, y: 20 }}
               animate={{ opacity: 1, x: 0, y: 0 }}
               transition={{ duration: 0.8, delay: 0.6, type: "spring" }}
-              className="absolute top-[220px] right-[25%] w-[340px] bg-white/95 dark:bg-card/95 backdrop-blur-md border border-emerald-100 dark:border-emerald-500/20 p-5 rounded-2xl shadow-2xl shadow-primary/10 dark:shadow-none z-30 hover:-translate-y-2 transition-transform cursor-default"
+              className="absolute top-[230px] right-[10%] w-[520px] glass-card border-l-4 border-l-transparent bg-white/95 dark:bg-card/95 rounded-2xl p-6 shadow-xl hover:shadow-2xl hover:-translate-y-2 hover:scale-[1.02] transition-all duration-300 shadow-primary/5 dark:shadow-none z-30 cursor-default"
             >
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-500/20 flex items-center justify-center">
-                  <span className="text-emerald-500 dark:text-emerald-400 text-xs font-bold">P</span>
+              <div className="flex items-start gap-4">
+                {/* Sol Taraf: Oy */}
+                <div className="flex flex-col items-center gap-1 mt-1">
+                  <div className="text-muted-foreground"><ArrowUp className="w-5 h-5" /></div>
+                  <span className="text-sm font-bold text-foreground">0</span>
                 </div>
-                <div>
-                  <p className="text-xs font-semibold text-foreground">PDR Uzmanı</p>
-                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                    <Shield className="w-3 h-3" /> Doğrulanmış Uzman
+                
+                {/* Sağ Taraf: İçerik */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-3 flex-wrap">
+                    <Badge variant="secondary" className="text-xs rounded-full bg-emerald-500/10 text-emerald-600 border-none hover:bg-secondary/25">Motivasyon</Badge>
+                  </div>
+                  
+                  <p className="text-foreground leading-relaxed mb-4 text-[15px]">
+                    Dün gece tam pes edip projeyi bırakmayı düşünüyordum ama sabah kalkıp tekrar denedim ve sonunda hatayı çözdüm! Bazen sadece derin bir nefes alıp baştan başlamak yetiyormuş.
                   </p>
+                  
+                  {/* Meta Satırı */}
+                  <div className="flex items-center text-[13px] text-muted-foreground mt-2">
+                    <Avatar avatarId="darth-vader" size="xs" /> 
+                    <span className="font-medium text-foreground/80 ml-2">Bilgisayar Mühendisliği</span>
+                    <span className="ml-3">26 May 14:13</span>
+                    
+                    <div className="flex items-center gap-1.5 ml-4">
+                      <MessageSquare className="w-4 h-4" />
+                      <span className="font-medium">2 Yorum</span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 ml-auto">
+                      <Flag className="w-4 h-4" />
+                      <span className="font-medium">Bildir</span>
+                    </div>
+                  </div>
                 </div>
               </div>
-              <p className="text-sm text-foreground/80 dark:text-foreground/90">
-                "Tükenmişlik hissi bu dönemde çok normal. Çarşamba günü düzenleyeceğimiz stres yönetimi atölyesine katılmak ister misin? Yalnız değilsin."
-              </p>
             </motion.div>
 
             {/* Kartların Arkasındaki Parlama Efekti */}

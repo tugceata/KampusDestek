@@ -17,7 +17,7 @@ const quickLinks: QuickLink[] = [
   {
     id: 2,
     title: "Verilerin Nasıl Korunuyor?",
-    content: "Paylaşımların %100 anonimdir. Okul mailin sadece öğrenci olduğunu doğrulamak için kullanılır, yazdıklarınla veya profilinle asla eşleştirilmez."
+    content: "Paylaşımların %100 anonimdir. Okul mailin sadece öğrenci olduğunu doğrulamak için kullanılır, yazdıklarınla veya profilinle gerekli izinler olmadan eşleştirilmez."
   },
   {
     id: 3,
