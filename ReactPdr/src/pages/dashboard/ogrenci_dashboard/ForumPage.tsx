@@ -3,16 +3,20 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, ArrowUp, MessageSquare, Flag, Plus, Loader2, Send, Megaphone, Trash2, AlertTriangle, UserSearch, Eye, ShieldAlert } from "lucide-react";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
+  Search, ArrowUp, MessageSquare, Flag, Plus, Loader2, Send, Megaphone,
+  Trash2, AlertTriangle, UserSearch, Eye, ShieldAlert
+} from "lucide-react";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue
+} from "@/components/ui/select";
 import axios from "axios";
 import { useToast } from "@/hooks/use-toast";
+
+import Avatar from "@/components/Avatar"; // 🆕
 
 const categories = [
   { label: "Tümü", value: "all" },
@@ -42,11 +46,11 @@ export default function ForumPage() {
   const [posts, setPosts] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
+
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("newest");
-  
+
   const [openAsk, setOpenAsk] = useState(false);
   const [newPostCategory, setNewPostCategory] = useState("");
   const [newPostContent, setNewPostContent] = useState("");
@@ -64,13 +68,13 @@ export default function ForumPage() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [postToDelete, setPostToDelete] = useState<number | null>(null);
 
-  // PDR KİMLİK TALEP ETME
+  // PDR KIMLIK TALEP
   const [identityModalOpen, setIdentityModalOpen] = useState(false);
   const [identityPostId, setIdentityPostId] = useState<number | null>(null);
   const [identityCommentId, setIdentityCommentId] = useState<number | null>(null);
   const [identityReason, setIdentityReason] = useState("");
 
-  // ADMİN DOĞRUDAN KİMLİĞİ GÖRME
+  // ADMIN REVEAL
   const [revealModalOpen, setRevealModalOpen] = useState(false);
   const [revealPostId, setRevealPostId] = useState<number | null>(null);
   const [revealCommentId, setRevealCommentId] = useState<number | null>(null);
@@ -92,17 +96,11 @@ export default function ForumPage() {
       if (!token) return;
 
       const config = { headers: { Authorization: `Bearer ${token}` } };
-      
+
       let url = `${apiUrl}/api/forum/posts?per_page=50`;
-      if (selectedCategory !== "all") {
-        url += `&category=${selectedCategory}`;
-      }
-      if (search.trim() !== "") {
-        url += `&search=${search}`;
-      }
-      if (sortBy === "popular") {
-        url += `&sort=popular`;
-      }
+      if (selectedCategory !== "all") url += `&category=${selectedCategory}`;
+      if (search.trim() !== "") url += `&search=${search}`;
+      if (sortBy === "popular") url += `&sort=popular`;
 
       const response = await axios.get(url, config);
       setPosts(response.data.items || []);
@@ -114,9 +112,7 @@ export default function ForumPage() {
   };
 
   useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      fetchPosts();
-    }, 300);
+    const delayDebounceFn = setTimeout(() => { fetchPosts(); }, 300);
     return () => clearTimeout(delayDebounceFn);
   }, [selectedCategory, search, sortBy]);
 
@@ -125,7 +121,6 @@ export default function ForumPage() {
       toast({ description: "Lütfen bir kategori seçin.", variant: "destructive" });
       return;
     }
-
     if (!newPostContent.trim() || newPostContent.trim().length < 10) {
       toast({ description: "Lütfen en az 10 karakterlik bir içerik girin.", variant: "destructive" });
       return;
@@ -140,21 +135,16 @@ export default function ForumPage() {
         content: newPostContent,
         is_pdr_announcement: isPdrOrAdmin ? isAnnouncement : false
       };
-
-      if (!isAnnouncement) {
-        payload.category = newPostCategory;
-      }
+      if (!isAnnouncement) payload.category = newPostCategory;
 
       await axios.post(`${apiUrl}/api/forum/posts`, payload, config);
 
-      toast({ description: isAnnouncement ? "Duyuru başarıyla paylaşıldı!" : "Gönderi başarıyla paylaşıldı!", variant: "default" });
-      
+      toast({ description: isAnnouncement ? "Duyuru başarıyla paylaşıldı!" : "Gönderi başarıyla paylaşıldı!" });
       setOpenAsk(false);
       setNewPostCategory("");
       setNewPostContent("");
       setIsAnnouncement(false);
-      fetchPosts(); 
-
+      fetchPosts();
     } catch (error: any) {
       toast({ title: "Hata", description: error.response?.data?.error || "Gönderilemedi.", variant: "destructive" });
     } finally {
@@ -169,16 +159,10 @@ export default function ForumPage() {
 
       const response = await axios.post(`${apiUrl}/api/forum/posts/${postId}/upvote`, {}, config);
 
-      setPosts(posts.map(p => {
-        if (p.id === postId) {
-          return {
-            ...p,
-            upvote_count: response.data.upvote_count,
-            is_upvoted_by_user: response.data.upvoted
-          };
-        }
-        return p;
-      }));
+      setPosts(posts.map(p => p.id === postId
+        ? { ...p, upvote_count: response.data.upvote_count, is_upvoted_by_user: response.data.upvoted }
+        : p
+      ));
     } catch (error: any) {
       toast({ description: error.response?.data?.error || "Beğeni işlemi başarısız", variant: "destructive" });
     }
@@ -187,13 +171,13 @@ export default function ForumPage() {
   const openComments = async (postId: number) => {
     setCommentModalOpen(true);
     setIsLoadingComments(true);
-    setActivePostDetails(null); 
+    setActivePostDetails(null);
     setNewComment("");
 
     try {
       const token = localStorage.getItem("token");
       const config = { headers: { Authorization: `Bearer ${token}` } };
-      
+
       const response = await axios.get(`${apiUrl}/api/forum/posts/${postId}`, config);
       setActivePostDetails(response.data);
     } catch (error: any) {
@@ -206,7 +190,7 @@ export default function ForumPage() {
 
   const handleSendComment = async () => {
     if (!newComment.trim() || !activePostDetails) return;
-    
+
     setIsSubmitting(true);
     try {
       const token = localStorage.getItem("token");
@@ -223,10 +207,10 @@ export default function ForumPage() {
         comments: [...activePostDetails.comments, response.data.comment]
       });
       setNewComment("");
-      
+
       setPosts(posts.map(p => p.id === activePostDetails.id ? { ...p, comment_count: p.comment_count + 1 } : p));
-      
-      toast({ description: "Yorum eklendi!", variant: "default" });
+
+      toast({ description: "Yorum eklendi!" });
     } catch (error: any) {
       toast({ description: error.response?.data?.error || "Yorum gönderilemedi", variant: "destructive" });
     } finally {
@@ -234,7 +218,7 @@ export default function ForumPage() {
     }
   };
 
-  // --- ŞİKAYET ET (ÖĞRENCİ) ---
+  // --- ŞIKAYET ---
   const openReport = (postId: number) => {
     setReportPostId(postId);
     setReportCategory("");
@@ -246,14 +230,13 @@ export default function ForumPage() {
       toast({ description: "Lütfen bir şikayet nedeni seçin.", variant: "destructive" });
       return;
     }
-
     setIsSubmitting(true);
     try {
       const token = localStorage.getItem("token");
       const config = { headers: { Authorization: `Bearer ${token}` } };
 
       const response = await axios.post(`${apiUrl}/api/forum/posts/${reportPostId}/report`, { category: reportCategory }, config);
-      toast({ description: response.data.message, variant: "default" });
+      toast({ description: response.data.message });
 
       if (response.data.auto_hidden) {
         setPosts(posts.filter(p => p.id !== reportPostId));
@@ -266,7 +249,7 @@ export default function ForumPage() {
     }
   };
 
-  // --- DUYURU SİL (PDR / ADMİN) ---
+  // --- DUYURU SIL ---
   const openDeleteModal = (postId: number) => {
     setPostToDelete(postId);
     setDeleteModalOpen(true);
@@ -287,7 +270,7 @@ export default function ForumPage() {
     }
   };
 
-  // --- KİMLİK TALEP ET (PDR) ---
+  // --- PDR KIMLIK TALEP ---
   const openIdentityRequest = (postId: number, commentId: number | null = null, commentContent?: string) => {
     setIdentityPostId(postId);
     setIdentityCommentId(commentId);
@@ -311,7 +294,7 @@ export default function ForumPage() {
       if (identityCommentId) payload.comment_id = identityCommentId;
 
       const response = await axios.post(`${apiUrl}/api/pdr/identity-request`, payload, config);
-      toast({ description: response.data.message, variant: "default" });
+      toast({ description: response.data.message });
       setIdentityModalOpen(false);
     } catch (error: any) {
       toast({ description: error.response?.data?.error || "Talep oluşturulamadı.", variant: "destructive" });
@@ -320,7 +303,7 @@ export default function ForumPage() {
     }
   };
 
-  // --- KİMLİĞİ DOĞRUDAN GÖR (ADMİN) ---
+  // --- ADMIN REVEAL ---
   const openRevealModal = (postId: number, commentId: number | null = null, content?: string) => {
     setRevealPostId(postId);
     setRevealCommentId(commentId);
@@ -356,61 +339,70 @@ export default function ForumPage() {
 
   const sortedAndGroupedPosts = [...posts].sort((a, b) => {
     if (a.is_pdr_announcement && !b.is_pdr_announcement) return -1;
-    if (!a.is_pdr_announcement && b.is_pdr_announcement) return 1;  
-    return 0; 
+    if (!a.is_pdr_announcement && b.is_pdr_announcement) return 1;
+    return 0;
   });
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      
-      {/* Yorumlar Modalı */}
+
+      {/* YORUMLAR MODALI */}
       <Dialog open={commentModalOpen} onOpenChange={setCommentModalOpen}>
         <DialogContent className="rounded-2xl p-6 border-primary/50 hover:shadow-lg hover:shadow-primary/20 max-h-[90vh] flex flex-col">
           <DialogHeader>
             <DialogTitle className="font-display text-primary">Yorumlar</DialogTitle>
           </DialogHeader>
-          
+
           <div className="flex-1 overflow-y-auto pr-2 space-y-4 my-2 custom-scrollbar">
             {isLoadingComments ? (
               <div className="flex justify-center py-6"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
             ) : activePostDetails ? (
               <>
+                {/* AKTIF POST */}
                 <div className={`glass-card rounded-2xl p-6 ${activePostDetails.is_pdr_announcement ? "border-2 border-primary bg-primary/5" : "hover:border-primary/50"}`}>
                   {activePostDetails.is_pdr_announcement && (
                     <Badge className="bg-primary text-white mb-3">📢 Duyuru</Badge>
                   )}
-                  <p className="text-sm text-foreground mb-2">{activePostDetails.content}</p>
-                  <span className={`text-xs font-bold ${activePostDetails.is_pdr_announcement ? "text-primary" : "text-muted-foreground"}`}>
-                    {activePostDetails.is_pdr_announcement ? "Yetkili Duyurusu" : activePostDetails.author_department}
-                  </span>
+                  <p className="text-sm text-foreground mb-3">{activePostDetails.content}</p>
+
+                  {/* 🆕 Avatar + Bolum */}
+                  <div className="flex items-center gap-2">
+                    <Avatar avatarId={activePostDetails.author_avatar_id} size="xs" />
+                    <span className={`text-xs font-bold ${activePostDetails.is_pdr_announcement ? "text-primary" : "text-muted-foreground"}`}>
+                      {activePostDetails.is_pdr_announcement ? "Yetkili Duyurusu" : activePostDetails.author_department}
+                    </span>
+                  </div>
                 </div>
-                
+
+                {/* YORUMLAR */}
                 <div className="space-y-3 mt-4">
                   {activePostDetails.comments.length === 0 ? (
                     <p className="text-center text-sm text-muted-foreground py-4">Henüz yorum yok. İlk yorumu sen yap!</p>
                   ) : (
                     activePostDetails.comments.map((comment: any) => {
-                      // KİMLERİN YORUMU KORUNMALI? (PDR veya Admin Yorumları Bildirilemez/Talep Edilemez)
                       const isCommentAuthorPdr = comment.author_role === "pdr_uzmani" || comment.author_role === "admin" || comment.author_department?.includes("PDR");
                       const isOwnComment = currentUserId ? String(comment.author_id) === String(currentUserId) : false;
-                      
+
                       const canRequestCommentIdentity = isPdrUzmani && !isOwnComment && !isCommentAuthorPdr;
                       const canRevealCommentIdentity = isAdmin && !isOwnComment && !isCommentAuthorPdr;
 
                       return (
                         <div key={comment.id} className="glass-card rounded-2xl p-3 hover:border-primary/50 bg-background border border-border">
-                          <p className="text-sm text-foreground mb-1">{comment.content}</p>
-                          <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-2">
+                          {/* Yorum icerigi */}
+                          <p className="text-sm text-foreground mb-2">{comment.content}</p>
+
+                          <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-2 gap-2 flex-wrap">
                             <div className="flex items-center gap-2">
+                              {/* 🆕 Yorum sahibi avatari */}
+                              <Avatar avatarId={comment.author_avatar_id} size="xs" />
                               <span className={`font-medium ${isCommentAuthorPdr ? "text-primary font-bold" : "text-primary/80"}`}>
                                 {isCommentAuthorPdr ? "🛡️ PDR Uzmanı" : comment.author_department}
                               </span>
                               <span>{formatTime(comment.created_at)}</span>
                             </div>
-                            
-                            {/* PDR İÇİN TALEP BUTONU */}
+
                             {canRequestCommentIdentity && (
-                              <button 
+                              <button
                                 onClick={() => openIdentityRequest(activePostDetails.id, comment.id, comment.content)}
                                 className="flex items-center gap-1 text-destructive/70 hover:text-destructive transition-colors font-semibold"
                               >
@@ -418,9 +410,8 @@ export default function ForumPage() {
                               </button>
                             )}
 
-                            {/* ADMİN İÇİN DİREKT GÖR BUTONU */}
                             {canRevealCommentIdentity && (
-                              <button 
+                              <button
                                 onClick={() => openRevealModal(activePostDetails.id, comment.id, comment.content)}
                                 className="flex items-center gap-1 text-emergency hover:text-red-700 transition-colors font-bold"
                               >
@@ -455,7 +446,7 @@ export default function ForumPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Şikayet Modalı */}
+      {/* ŞIKAYET MODALI */}
       <Dialog open={reportModalOpen} onOpenChange={setReportModalOpen}>
         <DialogContent className="rounded-2xl p-6 border-emergency/50 hover:shadow-lg hover:shadow-emergency/20 max-w-sm">
           <DialogHeader>
@@ -483,7 +474,7 @@ export default function ForumPage() {
         </DialogContent>
       </Dialog>
 
-      {/* PDR İÇİN KİMLİK TALEP MODALI */}
+      {/* PDR KIMLIK TALEP MODALI */}
       <Dialog open={identityModalOpen} onOpenChange={setIdentityModalOpen}>
         <DialogContent className="rounded-2xl p-6 border-destructive/50 hover:shadow-lg hover:shadow-destructive/20 max-w-md">
           <DialogHeader>
@@ -493,7 +484,7 @@ export default function ForumPage() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <p className="text-sm text-muted-foreground">
-              Öğrencinin kendine veya başkasına zarar verme riski olduğunu düşünüyorsanız admin onayına kimlik ifşa talebi gönderebilirsiniz. 
+              Öğrencinin kendine veya başkasına zarar verme riski olduğunu düşünüyorsanız admin onayına kimlik ifşa talebi gönderebilirsiniz.
             </p>
             <div className="space-y-2">
               <label className="text-xs font-bold text-foreground">Gerekçeniz (Zorunlu):</label>
@@ -506,7 +497,7 @@ export default function ForumPage() {
               />
               <p className="text-[10px] text-right text-muted-foreground">{identityReason.length}/10 karakter</p>
             </div>
-            
+
             <Button variant="destructive" className="w-full rounded-2xl p-3 border-muted font-bold hover:shadow-lg hover:-translate-y-0.5" onClick={handleSubmitIdentityRequest} disabled={isSubmitting || identityReason.length < 10}>
               {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
               Talebi Admine Gönder
@@ -515,7 +506,7 @@ export default function ForumPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ADMİN İÇİN KİMLİK GÖRME MODALI (REVEAL) */}
+      {/* ADMIN KIMLIK GORME MODALI */}
       <Dialog open={revealModalOpen} onOpenChange={setRevealModalOpen}>
         <DialogContent className="rounded-2xl max-w-md">
           <DialogHeader>
@@ -537,7 +528,7 @@ export default function ForumPage() {
                   />
                   <p className="text-right text-[10px] text-muted-foreground">{revealReason.length}/10 karakter</p>
                 </div>
-                <Button 
+                <Button
                   variant="destructive" className="w-full font-bold h-12 rounded-xl transition-transform active:scale-95"
                   disabled={revealReason.length < 10} onClick={handleRevealIdentity}
                 >
@@ -550,7 +541,7 @@ export default function ForumPage() {
                   <ShieldAlert className="w-8 h-8 text-emergency" />
                   <h3 className="font-bold text-emergency tracking-widest">ÖĞRENCİ KİMLİK KARTI</h3>
                 </div>
-                
+
                 <div className="space-y-3 text-sm bg-background p-4 rounded-xl border border-emergency/10">
                   <div className="flex justify-between items-center"><span className="text-muted-foreground">Öğrenci ID:</span> <b className="font-mono">{revealedStudent.user_id}</b></div>
                   <div className="flex justify-between items-center"><span className="text-muted-foreground">Email:</span> <b>{revealedStudent.email}</b></div>
@@ -565,7 +556,7 @@ export default function ForumPage() {
         </DialogContent>
       </Dialog>
 
-      {/* SİLME ONAY MODALI */}
+      {/* SILME ONAY MODALI */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
         <DialogContent className="sm:max-w-md rounded-2xl">
           <DialogHeader>
@@ -591,7 +582,7 @@ export default function ForumPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Üst Başlık ve Yeni Gönderi Butonu */}
+      {/* UST BASLIK */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-2xl text-primary font-bold text-foreground">
@@ -601,18 +592,18 @@ export default function ForumPage() {
             {isPdrOrAdmin ? "Öğrencilere duyuru yapın veya soruları yönetin." : "Sorularını sor, deneyimlerini paylaş"}
           </p>
         </div>
-        
+
         <Button onClick={() => setOpenAsk(true)} className="rounded-2xl p-3 border-muted bg-primary text-white hover:bg-primary/90 group hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10 hover:scale-105">
           <Plus className="w-4 h-4 mr-1 transition-transform group-hover:scale-110" /> {isPdrOrAdmin ? "Gönderi / Duyuru" : "Soru Sor"}
         </Button>
-        
+
         <Dialog open={openAsk} onOpenChange={(open) => { setOpenAsk(open); if(!open) { setIsAnnouncement(false); } }}>
           <DialogContent className="rounded-2xl">
             <DialogHeader>
               <DialogTitle className="font-display">{isPdrOrAdmin ? "Yeni Gönderi Oluştur" : "Yeni Soru Sor"}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
-              
+
               {isPdrOrAdmin && (
                 <div className="flex items-center justify-between p-3 bg-primary/5 rounded-xl border border-primary/20">
                   <div className="space-y-0.5">
@@ -637,13 +628,13 @@ export default function ForumPage() {
                     <SelectValue placeholder="Kategori seç" />
                   </SelectTrigger>
                   <SelectContent>
-                    {categories.slice(1).map((c) => ( 
+                    {categories.slice(1).map((c) => (
                       <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               )}
-              
+
               <textarea
                 className="w-full rounded-xl border-primary/50 ring-primary/50 hover:ring-primary/75 border border-input bg-background p-3 text-sm resize-none h-32 focus:outline-none focus:ring-2 focus:ring-ring"
                 placeholder={isAnnouncement ? "Duyuru metnini buraya yazın..." : "Sorunuzu yazın (En az 10 karakter)..."}
@@ -651,11 +642,11 @@ export default function ForumPage() {
                 onChange={(e: any) => setNewPostContent(e.target.value)}
                 disabled={isSubmitting}
               />
-              
+
               {!isPdrOrAdmin && (
-                <p className="text-xs text-muted-foreground">🔒 Kimliğin gizli kalacak. Sadece bölümün ve sınıfın görünecek.</p>
+                <p className="text-xs text-muted-foreground">🔒 Kimliğin gizli kalacak. Sadece bölümün görünecek.</p>
               )}
-              
+
               <Button className="w-full rounded-2xl p-3 border-muted bg-primary text-white hover:bg-primary/90 group hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-0.5" onClick={handleCreatePost} disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                 {isAnnouncement ? "Duyuruyu Yayınla" : "Gönder"}
@@ -665,7 +656,7 @@ export default function ForumPage() {
         </Dialog>
       </div>
 
-      {/* Arama ve Filtreleme */}
+      {/* ARAMA */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
@@ -704,7 +695,7 @@ export default function ForumPage() {
         </Select>
       </div>
 
-      {/* Post Listesi */}
+      {/* POST LISTESI */}
       <div className="space-y-4">
         {isLoading ? (
           <div className="flex justify-center py-10">
@@ -712,19 +703,16 @@ export default function ForumPage() {
           </div>
         ) : sortedAndGroupedPosts.length === 0 ? (
           <div className="text-center py-10 text-muted-foreground">
-            {search || selectedCategory !== "all" 
-              ? "Bu kriterlere uygun gönderi bulunamadı." 
+            {search || selectedCategory !== "all"
+              ? "Bu kriterlere uygun gönderi bulunamadı."
               : "Henüz gönderi yok. İlk soran sen ol!"}
           </div>
         ) : (
           sortedAndGroupedPosts.map((post) => {
             const isDuyuru = post.is_pdr_announcement;
-            
-            // GÜVENLİK KİLİDİ: Adminlerin ve PDR'lerin içeriklerine dokunulamaz
             const isAuthorPdr = post.author_role === "pdr_uzmani" || post.author_role === "admin" || post.author_department?.includes("PDR") || post.author_department?.includes("Admin");
             const isOwnPost = currentUserId ? (String(post.user_id) === String(currentUserId) || String(post.author_id) === String(currentUserId)) : false;
-            
-            // GÖRÜNÜRLÜK KONTROLLERİ
+
             const canRequestIdentity = isPdrUzmani && !isOwnPost && !isAuthorPdr && !isDuyuru;
             const canRevealIdentity = isAdmin && !isOwnPost && !isAuthorPdr && !isDuyuru;
             const canReport = !isOwnPost && !isDuyuru && !isAuthorPdr;
@@ -733,65 +721,69 @@ export default function ForumPage() {
               <motion.div
                 key={post.id}
                 className={`rounded-2xl p-5 transition-all ${
-                  isDuyuru 
-                    ? "bg-primary/10 border-2 border-primary shadow-lg shadow-primary/10" 
+                  isDuyuru
+                    ? "bg-primary/10 border-2 border-primary shadow-lg shadow-primary/10"
                     : "glass-card border-l-4 border-l-transparent hover:border-l-primary"
                 }`}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
               >
                 <div className="flex items-start gap-4">
-                  
+
                   {!isDuyuru && (
                     <div className="flex flex-col items-center gap-1">
-                      <button 
+                      <button
                         onClick={() => handleUpvote(post.id)}
                         className={`transition-colors ${post.is_upvoted_by_user ? "text-primary" : "text-muted-foreground hover:text-primary"}`}
                       >
-                      <ArrowUp className="w-5 h-5" fill="none" />
+                        <ArrowUp className="w-5 h-5" fill="none" />
                       </button>
                       <span className={`text-sm font-bold ${post.is_upvoted_by_user ? "text-primary" : "text-foreground"}`}>
                         {post.upvote_count}
                       </span>
                     </div>
                   )}
-                  
-                  <div className="flex-1">
+
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-2 flex-wrap">
                       {isDuyuru && (
                         <Badge className="bg-primary text-primary-foreground text-xs rounded-full flex items-center gap-1">
                           <Megaphone className="w-3 h-3" /> Duyuru
                         </Badge>
                       )}
-                      
+
                       {!isDuyuru && post.category && (
                         <Badge variant="secondary" className="text-xs rounded-full">
                           {getCategoryLabel(post.category)}
                         </Badge>
                       )}
                     </div>
-                    
+
                     <p className={`${isDuyuru ? "text-foreground font-semibold text-base" : "text-foreground"} leading-relaxed mb-3`}>
                       {post.content}
                     </p>
-                    
-                    <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
-                      <span className={`font-medium ${isDuyuru ? "text-primary font-bold" : "text-foreground/80"}`}>
-                        {isDuyuru ? "Yetkili" : post.author_department}
-                      </span>
+
+                    {/* 🆕 META SATIRI - Avatar + Bolum + zaman + aksiyonlar */}
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <Avatar avatarId={post.author_avatar_id} size="xs" />
+                        <span className={`font-medium ${isDuyuru ? "text-primary font-bold" : "text-foreground/80"}`}>
+                          {isDuyuru ? "Yetkili" : post.author_department}
+                        </span>
+                      </div>
                       <span>{formatTime(post.created_at)}</span>
-                      
+
                       {!isDuyuru && (
-                        <button 
+                        <button
                           onClick={() => openComments(post.id)}
                           className="flex items-center gap-1 hover:text-primary transition-colors"
                         >
                           <MessageSquare className="w-3.5 h-3.5" /> {post.comment_count} Yorum
                         </button>
                       )}
-                          
+
                       {canReport && (
-                        <button 
+                        <button
                           onClick={() => openReport(post.id)}
                           className="flex items-center gap-1 hover:text-emergency transition-colors sm:ml-auto"
                         >
@@ -799,9 +791,8 @@ export default function ForumPage() {
                         </button>
                       )}
 
-                      {/* PDR İÇİN KİMLİK TALEP BUTONU */}
                       {canRequestIdentity && (
-                          <button 
+                        <button
                           onClick={() => openIdentityRequest(post.id)}
                           className="flex items-center gap-1 text-destructive/70 hover:text-destructive transition-colors ml-4 sm:ml-2 font-semibold"
                         >
@@ -809,9 +800,8 @@ export default function ForumPage() {
                         </button>
                       )}
 
-                      {/* ADMİN İÇİN DİREKT GÖR BUTONU */}
                       {canRevealIdentity && (
-                          <button 
+                        <button
                           onClick={() => openRevealModal(post.id)}
                           className="flex items-center gap-1 text-emergency hover:text-red-700 transition-colors ml-4 sm:ml-2 font-bold"
                         >
@@ -820,7 +810,7 @@ export default function ForumPage() {
                       )}
 
                       {isPdrOrAdmin && isDuyuru && isOwnPost && (
-                        <button 
+                        <button
                           onClick={() => openDeleteModal(post.id)}
                           className="flex items-center gap-1 hover:text-emergency transition-colors ml-auto text-emergency/70"
                         >
