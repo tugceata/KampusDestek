@@ -86,10 +86,11 @@ def list_avatars():
 def select_avatar():
     user_id = int(get_jwt_identity())
     data = request.get_json() or {}
-    selected_id = data.get("avatar_id")
+    selected_id = (data.get("avatar_id") or "").strip()
 
-    if selected_id not in VALID_AVATAR_IDS:
-        return jsonify({"error": "Gecersiz karakter secimi."}), 400
+    # Sadece bos ve cok uzun olmasin kontrolu — liste kontrolu frontend'de
+    if not selected_id or len(selected_id) > 60:
+        return jsonify({"error": "Gecersiz avatar secimi."}), 400
 
     user = User.query.get(user_id)
     if not user:
