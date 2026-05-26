@@ -168,25 +168,30 @@ export default function ProfilePage() {
     }
   };
 
-  /* --- Rozet Kaldir --- */
-  const handleRemoveBadge = async (badgeId: string) => {
+  /* --- Rozet Görünürlüğünü Değiştir (A) --- */
+  const handleToggleBadgeVisibility = async (badgeId: string) => {
+    const currentlyVisible = profileData.user_info?.visible_badges?.includes(badgeId);
     try {
       const token = localStorage.getItem("token");
-      const config = {
-        headers: { Authorization: `Bearer ${token}` },
-        data: { badge_id: badgeId },
-      };
-      const res = await axios.delete(`${apiUrl}/api/user/profile/remove-badge`, config);
-
+      const config = { headers: { Authorization: `Bearer ${token}` } };
+      
+      const res = await axios.put(
+        `${apiUrl}/api/user/profile/badge-visibility`,
+        { badge_id: badgeId, visible: !currentlyVisible },
+        config
+      );
+      
       setProfileData((prev: any) => ({
         ...prev,
-        user_info: { ...prev.user_info, earned_badges: res.data.badges },
+        user_info: { ...prev.user_info, visible_badges: res.data.visible_badges },
       }));
-
-      toast({ description: "Rozet kaldırıldı." });
+      
+      toast({
+        description: !currentlyVisible ? "Rozet artık görünür ✨" : "Rozet gizlendi",
+      });
     } catch (error: any) {
       toast({
-        description: error.response?.data?.error || "Rozet kaldırılamadı.",
+        description: error.response?.data?.error || "Görünürlük değiştirilemedi.",
         variant: "destructive",
       });
     }
@@ -211,8 +216,20 @@ export default function ProfilePage() {
   if (!profileData) return null;
 
   const weeklyChartData = generateChartData(profileData.weekly_moods);
-  const earnedBadges: string[] = profileData.user_info?.earned_badges || [];
   const currentAvatarId = profileData.user_info?.avatar_id || "default-student";
+
+  // 🆕 B) visibleBadges değişkenini hesapla
+  const earnedBadges: string[] = profileData.user_info?.earned_badges || [];
+  const visibleBadges: string[] = profileData.user_info?.visible_badges || [];
+  
+  // Gorunurleri once goster, gizlenenleri sona
+  const sortedBadges = [...earnedBadges].sort((a, b) => {
+    const aVisible = visibleBadges.includes(a);
+    const bVisible = visibleBadges.includes(b);
+    if (aVisible && !bVisible) return -1;
+    if (!aVisible && bVisible) return 1;
+    return 0;
+  });
 
   const dynamicStats = [
     { icon: Flame,        label: "Seri Gün",     value: profileData.stats.mood_streak,     clickable: false },
@@ -250,23 +267,28 @@ export default function ProfilePage() {
         </p>
       </motion.div>
 
-      {/* 🏅 ROZETLER */}
+      {/* 🏅 ROZETLER (C) */}
       <motion.div
         className="glass-card rounded-2xl p-5"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.05 }}
       >
-        <div className="flex items-center gap-2 mb-3">
+        <div className="flex items-center gap-2 mb-3 flex-wrap">
           <Award className="w-5 h-5 text-primary" />
           <h3 className="font-display font-bold text-foreground">Rozetlerim</h3>
           {earnedBadges.length > 0 && (
-            <span className="text-xs font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
-              {earnedBadges.length}
-            </span>
+            <>
+              <span className="text-xs font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+                {earnedBadges.length}
+              </span>
+              <span className="text-[10px] text-muted-foreground ml-auto">
+                {visibleBadges.length} görünür · {earnedBadges.length - visibleBadges.length} gizli
+              </span>
+            </>
           )}
         </div>
-
+        
         {earnedBadges.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-6 text-center">
             <Sparkles className="w-8 h-8 text-muted-foreground/40 mb-2" />
@@ -275,15 +297,23 @@ export default function ProfilePage() {
             </p>
           </div>
         ) : (
-          <div className="flex flex-wrap gap-2">
-            {earnedBadges.map((badgeId) => (
-              <BadgeChip
-                key={badgeId}
-                badgeId={badgeId}
-                onRemove={() => handleRemoveBadge(badgeId)}
-              />
-            ))}
-          </div>
+          <>
+            <div className="flex flex-wrap gap-4 mb-3 pt-2">
+              {sortedBadges.map((badgeId) => (
+                <BadgeChip
+                  key={badgeId}
+                  badgeId={badgeId}
+                  isVisible={visibleBadges.includes(badgeId)}
+                  onToggleVisibility={() => handleToggleBadgeVisibility(badgeId)}
+                  size="md"
+                  showStatusIndicator
+                />
+              ))}
+            </div>
+            <p className="text-[10px] text-muted-foreground italic text-center mt-2">
+              Tıklayarak rozeti profilde göster veya gizle · Üzerine gelince açıklama görünür
+            </p>
+          </>
         )}
       </motion.div>
 

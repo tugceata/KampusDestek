@@ -251,7 +251,7 @@ export default function AdminDashboard() {
 
       {/* Istatistik Kartlari */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-        <StatCard title="Kayitli Ogrenci" value={stats?.total_users} icon={Users} color="primary" />
+        <StatCard title="Kayitli Kullanici" value={stats?.total_users} icon={Users} color="primary" />
         <StatCard title="Toplam Forum" value={stats?.total_posts} icon={MessageCircle} color="primary" />
         <StatCard title="Toplam Yorum" value={stats?.total_comments} icon={MessageSquare} color="primary" />
         <StatCard title="Sikayet Edilen" value={stats?.reported_posts} icon={AlertTriangle} color="emergency" />
