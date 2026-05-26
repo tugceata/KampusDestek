@@ -75,7 +75,8 @@ class User(db.Model):
     
     avatar_id = db.Column(db.String(50), nullable=True, default='default-student')
     earned_badges = db.Column(db.Text, nullable=True, default='')
-
+    visible_badges = db.Column(db.Text, nullable=True, default='')
+    
     anonymous_profile = db.relationship("AnonymousProfile", backref="user", uselist=False, cascade="all, delete-orphan")
     mood_entries = db.relationship("MoodEntry", backref="user", cascade="all, delete-orphan")
     forum_posts = db.relationship("ForumPost", backref="user", cascade="all, delete-orphan")

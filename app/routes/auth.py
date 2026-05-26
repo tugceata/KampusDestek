@@ -236,13 +236,17 @@ def profile_summary():
         "created_at": c.created_at.isoformat() if c.created_at else None
     } for c in user_comments]
 
+    earned_badges = [b for b in (user.earned_badges or "").split(",") if b]
+    visible_badges = [b for b in (user.visible_badges or "").split(",") if b]
+
     return jsonify({
         "user_info": {
             "anonymous_name": anon_profile.anonymous_name if anon_profile else "Gizli Kullanici",
             "department": user.department,
             "grade": user.grade,
-            "avatar_id": user.avatar_id,             # YENİ EKLENDİ
-            "earned_badges": user.earned_badges.split(',') if user.earned_badges else [] # YENİ EKLENDİ
+            "avatar_id": user.avatar_id or "default-student",
+            "earned_badges": earned_badges,
+            "visible_badges": visible_badges    # 🆕
         },
         "stats": {
             "total_posts": len(user_posts),
