@@ -28,13 +28,16 @@ def get_pdr_stats():
     now = datetime.now(timezone.utc)
     seven_days_ago = now - timedelta(days=7)
     seven_days_ago_date = seven_days_ago.date()
+    thirty_days_ago_date = (now - timedelta(days=30)).date()  # 🆕 30 günlük sınır eklendi
 
     total_students = User.query.filter_by(role=UserRole.ogrenci).count()
 
     active_users = db.session.query(func.count(func.distinct(MoodEntry.user_id)))\
         .filter(MoodEntry.entry_date >= seven_days_ago_date).scalar() or 0
 
+    # 🆕 Mood sayımlarına son 30 gün filtresi eklendi
     mood_counts = db.session.query(MoodEntry.mood_value, func.count(MoodEntry.id))\
+        .filter(MoodEntry.entry_date >= thirty_days_ago_date)\
         .group_by(MoodEntry.mood_value).all()
     
     total_moods = sum(count for _, count in mood_counts)
@@ -91,7 +94,7 @@ def get_pdr_stats():
         "grade_moods": grade_moods
     }), 200
 
-# 🆕 YENİ: Matrix Endpoint'i (Bölüm x Sınıf Çapraz Analizi)
+# Matrix Endpoint'i (Bölüm x Sınıf Çapraz Analizi)
 @pdr_bp.route('/stats/dept-grade-matrix', methods=['GET'])
 @jwt_required()
 def dept_grade_matrix():
@@ -140,7 +143,6 @@ def dept_grade_matrix():
 @pdr_bp.route('/identity-request', methods=['POST'])
 @jwt_required()
 def create_identity_request():
-    # ... (Mevcut kodun aynı kalır)
     current_user_id = int(get_jwt_identity())
     error_response = _pdr_required(current_user_id)
     if error_response: return error_response
@@ -197,7 +199,6 @@ def create_identity_request():
 @pdr_bp.route('/identity-requests', methods=['GET'])
 @jwt_required()
 def get_pdr_identity_requests():
-    # ... (Mevcut kodun aynı kalır)
     current_user_id = int(get_jwt_identity())
     error_response = _pdr_required(current_user_id)
     if error_response: return error_response

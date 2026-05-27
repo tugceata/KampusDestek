@@ -161,36 +161,36 @@ QUIZZES = {
                 ]
             }
         ],
-        "results": [
-            {
-                "min_score": 15,
-                "max_score": 26,
-                "title": "Zen Master 🧘",
-                "description": "Stres seviyen çok düşük! Harika bir denge kurmuşsun.",
-                "color": "#4CAF50"
-            },
-            {
-                "min_score": 27,
-                "max_score": 37,
-                "title": "Dengeli Gezgin 🌿",
-                "description": "Stres seviyen normal aralıkta. Hayatın zorluklarıyla başa çıkabiliyorsun.",
-                "color": "#2196F3"
-            },
-            {
-                "min_score": 38,
-                "max_score": 48,
-                "title": "Stres Yolcusu ⚡",
-                "description": "Stres seviyen ortalamanın üzerinde. Mola vermeyi düşünebilirsin.",
-                "color": "#FF9800"
-            },
-            {
-                "min_score": 49,
-                "max_score": 60,
-                "title": "Alarm Durumu 🚨",
-                "description": "Stres seviyen oldukça yüksek. Kendini çok yoruyorsun, nefes almanın vakti geldi.",
-                "color": "#F44336"
-            }
-        ]
+            "results": [
+        {
+            "min_score": 15, "max_score": 26,
+            "title": "Zen Master 🧘",
+            "description": "Stres seviyen çok düşük! Harika bir denge kurmuşsun.",
+            "color": "#4CAF50",
+            "badge": "zen-master"            # 🆕
+        },
+        {
+            "min_score": 27, "max_score": 37,
+            "title": "Dengeli Gezgin 🌿",
+            "description": "Stres seviyen normal aralıkta. Hayatın zorluklarıyla başa çıkabiliyorsun.",
+            "color": "#2196F3",
+            "badge": "dengeli-gezgin"        # 🆕
+        },
+        {
+            "min_score": 38, "max_score": 48,
+            "title": "Stres Yolcusu ⚡",
+            "description": "Stres seviyen ortalamanın üzerinde. Mola vermeyi düşünebilirsin.",
+            "color": "#FF9800",
+            "badge": "stres-yolcusu"         # 🆕
+        },
+        {
+            "min_score": 49, "max_score": 60,
+            "title": "Alarm Durumu 🚨",
+            "description": "Stres seviyen oldukça yüksek. Kendini çok yoruyorsun, nefes almanın vakti geldi.",
+            "color": "#F44336",
+            "badge": "alarm-durumu"          # 🆕
+        }
+    ],
     },
 
     "sosyal-batarya": {

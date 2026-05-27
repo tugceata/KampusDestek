@@ -5,21 +5,74 @@ from datetime import date, timedelta
 
 mood_bp = Blueprint("mood_bp", __name__)
 
+# ─────────────────────────────────────────
+# STREAK ROZET YAPILANDIRMASI
+# ─────────────────────────────────────────
+STREAK_BADGES = {
+    3:  "seri-3",
+    7:  "seri-7",
+    14: "seri-14",
+    30: "seri-30",
+}
 
-# ─────────────────────────────────────────
-# Yardımcı: JWT token'dan User nesnesini döndür
-# auth.py'da identity = users.id koyuyoruz
-# ─────────────────────────────────────────
+
 def _get_user():
+    """JWT token'dan User nesnesini döndür."""
     user_id = int(get_jwt_identity())
-    user = User.query.get(user_id)
-    return user
+    return User.query.get(user_id)
+
+
+def _check_and_award_streak_badge(user: User):
+    """
+    Kullanıcının mevcut streak'ini hesaplar, milestone'a denk geldiyse
+    rozeti earned ve visible listesine ekler.
+    db.session.commit() çağıran fonksiyonda yapılmalı.
+    Geri dönüş: kazanılan rozet ID'si (str) veya None.
+    """
+    mood_dates = (
+        db.session.query(MoodEntry.entry_date)
+        .filter_by(user_id=user.id)
+        .order_by(MoodEntry.entry_date.desc())
+        .all()
+    )
+
+    if not mood_dates:
+        return None
+
+    unique_dates = sorted({d[0] for d in mood_dates}, reverse=True)
+    today = date.today()
+
+    if unique_dates[0] != today:
+        return None  # Bugün kayıt yok, streak sayılmaz
+
+    streak = 1
+    for i in range(1, len(unique_dates)):
+        if unique_dates[i] == unique_dates[i - 1] - timedelta(days=1):
+            streak += 1
+        else:
+            break
+
+    badge_id = STREAK_BADGES.get(streak)
+    if not badge_id:
+        return None
+
+    earned = [b for b in (user.earned_badges or "").split(",") if b]
+    if badge_id in earned:
+        return None  # Zaten kazanmış
+
+    visible = [b for b in (user.visible_badges or "").split(",") if b]
+    earned.append(badge_id)
+    visible.append(badge_id)
+
+    user.earned_badges = ",".join(earned)
+    user.visible_badges = ",".join(visible)
+
+    return badge_id
 
 
 # ─────────────────────────────────────────
 # POST /api/mood
 # Günlük mood kaydet. Aynı gün varsa güncelle.
-# Body: { "mood_value": 1-5, "note": "..." }
 # ─────────────────────────────────────────
 @mood_bp.route("", methods=["POST"])
 @jwt_required()
@@ -32,7 +85,6 @@ def create_mood():
     mood_value = data.get("mood_value")
     note = data.get("note", "")
 
-    # Doğrulama
     if mood_value is None:
         return jsonify({"error": "mood_value zorunludur."}), 400
 
@@ -43,13 +95,13 @@ def create_mood():
         return jsonify({"error": "Not en fazla 500 karakter olabilir."}), 400
 
     today = date.today()
-
-    # Bugün zaten kayıt var mı? Varsa güncelle
     existing = MoodEntry.query.filter_by(user_id=user.id, entry_date=today).first()
 
     if existing:
         existing.mood_value = mood_value
         existing.note = note
+        # Bugünkü kayıt güncelleniyor — streak'i kontrol et (ilk kez bugün kaydettiyse milestone olabilir)
+        new_badge = _check_and_award_streak_badge(user)
         db.session.commit()
         return jsonify({
             "message": "Mood güncellendi.",
@@ -58,31 +110,37 @@ def create_mood():
                 "mood_value": existing.mood_value,
                 "note": existing.note,
                 "entry_date": str(existing.entry_date),
-            }
+            },
+            "new_badge": new_badge,  # None veya "seri-7"
         }), 200
-    else:
-        entry = MoodEntry(
-            user_id=user.id,
-            mood_value=mood_value,
-            note=note,
-            entry_date=today,
-        )
-        db.session.add(entry)
-        db.session.commit()
-        return jsonify({
-            "message": "Mood kaydedildi.",
-            "entry": {
-                "id": entry.id,
-                "mood_value": entry.mood_value,
-                "note": entry.note,
-                "entry_date": str(entry.entry_date),
-            }
-        }), 201
+
+    # Yeni kayıt
+    entry = MoodEntry(
+        user_id=user.id,
+        mood_value=mood_value,
+        note=note,
+        entry_date=today,
+    )
+    db.session.add(entry)
+    db.session.flush()  # ID'yi al ve streak hesabında dahil olsun
+
+    new_badge = _check_and_award_streak_badge(user)
+    db.session.commit()
+
+    return jsonify({
+        "message": "Mood kaydedildi.",
+        "entry": {
+            "id": entry.id,
+            "mood_value": entry.mood_value,
+            "note": entry.note,
+            "entry_date": str(entry.entry_date),
+        },
+        "new_badge": new_badge,  # None veya "seri-3"
+    }), 201
 
 
 # ─────────────────────────────────────────
 # GET /api/mood/weekly
-# Son 7 günün mood verilerini döndürür (grafik için)
 # ─────────────────────────────────────────
 @mood_bp.route("/weekly", methods=["GET"])
 @jwt_required()
@@ -117,8 +175,6 @@ def weekly_mood():
 
 # ─────────────────────────────────────────
 # GET /api/mood/alert
-# 7+ gün ardışık olumsuz mood var mı kontrol eder
-# warning: true ise PDR bilgisi ve acil destek linki döner
 # ─────────────────────────────────────────
 @mood_bp.route("/alert", methods=["GET"])
 @jwt_required()
@@ -139,7 +195,6 @@ def mood_alert():
         .all()
     )
 
-    # 1. Senaryo: Son 7 gün hiç kayıt girilmemişse
     if len(entries) == 0:
         return jsonify({
             "warning": True,
@@ -149,7 +204,6 @@ def mood_alert():
             "emergency_url": None
         }), 200
 
-    # 2. Senaryo: 7 kayıt var mı ve hepsi <= 2 mi? (Kriz durumu)
     should_alert = len(entries) >= 7 and all(e.mood_value <= 2 for e in entries)
 
     if should_alert:
@@ -166,7 +220,6 @@ def mood_alert():
 
 # ─────────────────────────────────────────
 # GET /api/mood/test
-# API canlılık kontrolü
 # ─────────────────────────────────────────
 @mood_bp.route("/test", methods=["GET"])
 def test():
