@@ -45,7 +45,8 @@ def get_pdr_stats():
 
     top_category = db.session.query(ForumPost.category, func.count(ForumPost.id))\
         .group_by(ForumPost.category).order_by(func.count(ForumPost.id).desc()).first()
-    top_category_name = top_category[0].value if top_category else "Henüz veri yok"
+    
+    top_category_name = getattr(top_category[0], 'value', top_category[0]) if top_category else "Henüz veri yok"
 
     recent_posts = ForumPost.query.filter(ForumPost.created_at >= seven_days_ago).all()
     weekly_trend = {}
@@ -90,10 +91,56 @@ def get_pdr_stats():
         "grade_moods": grade_moods
     }), 200
 
+# 🆕 YENİ: Matrix Endpoint'i (Bölüm x Sınıf Çapraz Analizi)
+@pdr_bp.route('/stats/dept-grade-matrix', methods=['GET'])
+@jwt_required()
+def dept_grade_matrix():
+    """
+    Bolum x Sinif capraz mood ortalamalarini doner.
+    Sadece son 30 gunluk mood kayitlari uzerinden hesaplar.
+    """
+    current_user_id = int(get_jwt_identity())
+    error_response = _pdr_required(current_user_id)
+    if error_response: return error_response
+
+    thirty_days_ago = datetime.now(timezone.utc).date() - timedelta(days=30)
+
+    # SQL: GROUP BY department, grade
+    results = (
+        db.session.query(
+            User.department,
+            User.grade,
+            func.avg(MoodEntry.mood_value).label("avg_mood"),
+            func.count(MoodEntry.id).label("entry_count")
+        )
+        .join(MoodEntry, MoodEntry.user_id == User.id)
+        .filter(
+            User.role == UserRole.ogrenci,
+            User.department.isnot(None),
+            User.grade.isnot(None),
+            MoodEntry.entry_date >= thirty_days_ago,
+        )
+        .group_by(User.department, User.grade)
+        .order_by(User.department, User.grade)
+        .all()
+    )
+
+    matrix = [
+        {
+            "department": dept,
+            "grade": int(grade),
+            "avg_mood": round(float(avg), 2),
+            "entry_count": int(count),
+        }
+        for dept, grade, avg, count in results
+    ]
+
+    return jsonify({"matrix": matrix}), 200
 
 @pdr_bp.route('/identity-request', methods=['POST'])
 @jwt_required()
 def create_identity_request():
+    # ... (Mevcut kodun aynı kalır)
     current_user_id = int(get_jwt_identity())
     error_response = _pdr_required(current_user_id)
     if error_response: return error_response
@@ -150,6 +197,7 @@ def create_identity_request():
 @pdr_bp.route('/identity-requests', methods=['GET'])
 @jwt_required()
 def get_pdr_identity_requests():
+    # ... (Mevcut kodun aynı kalır)
     current_user_id = int(get_jwt_identity())
     error_response = _pdr_required(current_user_id)
     if error_response: return error_response
