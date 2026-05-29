@@ -39,6 +39,10 @@ export default function AdminDashboard() {
   const [warnTargetId, setWarnTargetId] = useState<number | null>(null);
   const [warnTargetPostId, setWarnTargetPostId] = useState<number | null>(null);
 
+  const [deletePdrModalOpen, setDeletePdrModalOpen] = useState(false);
+  const [pdrToDelete, setPdrToDelete] = useState<any>(null);
+  const [isDeletingPdr, setIsDeletingPdr] = useState(false);
+
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{ type: 'approve' | 'delete', postId: number } | null>(null);
 
@@ -129,6 +133,33 @@ export default function AdminDashboard() {
       fetchAllData();
     } catch (error) {
       toast({ title: "Hata", description: "Islem sirasinda bir sorun olustu.", variant: "destructive" });
+    }
+  };
+
+    const handleDeletePdr = async () => {
+    if (!pdrToDelete) return;
+    setIsDeletingPdr(true);
+    try {
+      const token = localStorage.getItem("token");
+      await axios.delete(`${apiUrl}/api/admin/pdr-users/${pdrToDelete.user_id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      toast({
+        title: "PDR Hesabı Silindi",
+        description: `${pdrToDelete.email} hesabı kalıcı olarak kaldırıldı.`
+      });
+      setPdrUsers(prev => prev.filter(p => p.user_id !== pdrToDelete.user_id));
+      setDeletePdrModalOpen(false);
+      setPdrToDelete(null);
+      fetchAllData();
+    } catch (error: any) {
+      toast({
+        title: "Hata",
+        description: error.response?.data?.error || "Silme işlemi başarısız.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsDeletingPdr(false);
     }
   };
 
@@ -468,12 +499,15 @@ export default function AdminDashboard() {
                       <th className="px-4 py-3">Email</th>
                       <th className="px-4 py-3">Departman</th>
                       <th className="px-4 py-3">Kayit Tarihi</th>
+                      <th className="px-4 py-3">İşlemler</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {pdrUsers.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="text-center py-8 text-muted-foreground italic">Sistemde henuz PDR uzmani bulunmuyor.</td>
+                        <td colSpan={5} className="text-center py-8 text-muted-foreground italic">
+                          Sistemde henuz PDR uzmani bulunmuyor.
+                        </td>
                       </tr>
                     ) : (
                       pdrUsers.map((pdr) => (
@@ -482,6 +516,21 @@ export default function AdminDashboard() {
                           <td className="px-4 py-3 font-medium">{pdr.email}</td>
                           <td className="px-4 py-3"><Badge variant="secondary">{pdr.department}</Badge></td>
                           <td className="px-4 py-3 text-muted-foreground">{formatTime(pdr.created_at)}</td>
+
+                          <td className="px-4 py-3 text-right">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-emergency hover:bg-emergency hover:text-white border-emergency/30 gap-1 h-8"
+                              onClick={() => {
+                                setPdrToDelete(pdr);
+                                setDeletePdrModalOpen(true);
+                              }}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" /> Sil
+                            </Button>
+                          </td>
+
                         </tr>
                       ))
                     )}
@@ -606,6 +655,48 @@ export default function AdminDashboard() {
                 <Button variant="outline" className="w-full mt-2" onClick={() => setRevealModalOpen(false)}>Sekmeyi Kapat</Button>
               </motion.div>
             )}
+          </div>
+        </DialogContent>
+      </Dialog>
+      
+      {/* PDR SILME ONAY MODALI */}
+      <Dialog open={deletePdrModalOpen} onOpenChange={setDeletePdrModalOpen}>
+        <DialogContent className="rounded-2xl max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-emergency">
+              <AlertTriangle className="w-6 h-6" />
+              PDR Uzmanını Sil
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-4 space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Aşağıdaki PDR uzmanı hesabını <b>kalıcı olarak</b> silmek istediğinize emin misiniz?
+            </p>
+            {pdrToDelete && (
+              <div className="p-4 bg-muted/50 rounded-xl border border-border space-y-1">
+                <p className="text-sm font-semibold">{pdrToDelete.email}</p>
+                <p className="text-xs text-muted-foreground">
+                  Departman: {pdrToDelete.department} · ID: #{pdrToDelete.user_id}
+                </p>
+              </div>
+            )}
+            <p className="text-xs text-emergency">
+              ⚠ Hesapla birlikte PDR'nin tüm yorumları, postları ve aktiviteleri silinir.
+            </p>
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setDeletePdrModalOpen(false)} disabled={isDeletingPdr}>
+              İptal
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDeletePdr}
+              disabled={isDeletingPdr}
+              className="bg-emergency hover:bg-emergency/90"
+            >
+              {isDeletingPdr ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Trash2 className="w-4 h-4 mr-2" />}
+              Kalıcı Sil
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

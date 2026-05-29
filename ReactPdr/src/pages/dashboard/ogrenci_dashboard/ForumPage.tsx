@@ -81,6 +81,10 @@ export default function ForumPage() {
   const [revealReason, setRevealReason] = useState("");
   const [revealedStudent, setRevealedStudent] = useState<any>(null);
 
+  // Admin genel post silme
+  const [adminDeleteModalOpen, setAdminDeleteModalOpen] = useState(false);
+  const [adminPostToDelete, setAdminPostToDelete] = useState<number | null>(null);
+    
   const { toast } = useToast();
 
   const userRole = localStorage.getItem("userRole");
@@ -331,6 +335,31 @@ export default function ForumPage() {
     }
   };
 
+  const openAdminDeleteModal = (postId: number) => {
+  setAdminPostToDelete(postId);
+  setAdminDeleteModalOpen(true);
+};
+
+const executeAdminDelete = async () => {
+  if (!adminPostToDelete) return;
+  try {
+    const token = localStorage.getItem("token");
+    await axios.delete(`${apiUrl}/api/admin/posts/${adminPostToDelete}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    setPosts(posts.filter(p => p.id !== adminPostToDelete));
+    toast({ description: "Gönderi silindi." });
+  } catch (error: any) {
+    toast({
+      description: error.response?.data?.error || "Silme başarısız.",
+      variant: "destructive"
+    });
+  } finally {
+    setAdminDeleteModalOpen(false);
+    setAdminPostToDelete(null);
+  }
+};
+
   const getCategoryLabel = (val: string) => {
     if (!val) return "";
     const found = categories.find(c => c.value === val);
@@ -500,6 +529,32 @@ export default function ForumPage() {
             <Button variant="destructive" className="w-full rounded-2xl h-12 font-bold shadow-lg shadow-destructive/20" onClick={handleSubmitIdentityRequest} disabled={isSubmitting || identityReason.length < 10}>
               {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
               Talebi Admine Gönder
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ADMIN POST SILME MODALI */}
+      <Dialog open={adminDeleteModalOpen} onOpenChange={setAdminDeleteModalOpen}>
+        <DialogContent className="sm:max-w-md rounded-3xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-emergency font-display text-xl">
+              <AlertTriangle className="w-6 h-6" />
+              Gönderiyi Sil
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <p className="text-muted-foreground">
+              Bu gönderiyi <b>kalıcı olarak</b> silmek istediğinize emin misiniz? Bu işlem geri alınamaz.
+            </p>
+          </div>
+          <div className="flex justify-end gap-3 mt-2">
+            <Button variant="outline" onClick={() => setAdminDeleteModalOpen(false)} className="rounded-xl">
+              İptal
+            </Button>
+            <Button onClick={executeAdminDelete} className="rounded-xl bg-emergency text-white hover:bg-emergency/90">
+              <Trash2 className="w-4 h-4 mr-2" />
+              Kalıcı Sil
             </Button>
           </div>
         </DialogContent>
@@ -815,6 +870,16 @@ export default function ForumPage() {
                             <Eye className="w-3.5 h-3.5" /> Kimliği Gör
                           </button>
                         )}
+
+                            {/* Admin: her postu silebilir */}
+                            {isAdmin && (
+                              <button
+                                onClick={() => openAdminDeleteModal(post.id)}
+                                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-emergency hover:text-white hover:bg-emergency transition-all duration-200 border border-transparent hover:border-emergency text-[10px] font-bold ml-auto"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" /> Postu Sil
+                              </button>
+                            )}
 
                         {isPdrOrAdmin && isDuyuru && isOwnPost && (
                           <button

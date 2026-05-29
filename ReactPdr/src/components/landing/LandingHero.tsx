@@ -101,18 +101,20 @@ export function LandingHero() {
                 {/* Sağ Taraf: İçerik */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-3 flex-wrap">
-                    <Badge variant="secondary" className="text-xs rounded-full bg-primary/10 text-primary border-none hover:bg-primary/25">Sınav Stresi</Badge>
+                    <Badge variant="secondary" className="text-xs rounded-full bg-primary/10 text-primary border-none hover:bg-secondary/25">Sınav Stresi</Badge>
                   </div>
                   
                   <p className="text-foreground leading-relaxed mb-4 text-[15px]">
                     Vize haftası geldi çattı ama hiçbir konuyu yetiştiremedim. Ders çalışmak için masaya oturuyorum ama 10 dakika sonra yoğun bir kaygı basıyor. Benim gibi hisseden var mı?
                   </p>
                   
+                  <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground flex-wrap pt-3 border-t border-border/50"></div>
+
                   {/* Meta Satırı */}
                   <div className="flex items-center text-[13px] text-muted-foreground mt-2">
                     <Avatar avatarId="slayer" size="xs" />
                     <span className="font-medium text-foreground/80 ml-2">Psikoloji</span>
-                    <span className="ml-3">26 May 14:13</span>
+                    <span className="ml-3">12 Kas 21:53</span>
                     
                     <div className="flex items-center gap-1.5 ml-4">
                       <MessageSquare className="w-4 h-4" />
@@ -138,25 +140,27 @@ export function LandingHero() {
               <div className="flex items-start gap-4">
                 {/* Sol Taraf: Oy */}
                 <div className="flex flex-col items-center gap-1 mt-1">
-                  <div className="text-muted-foreground"><ArrowUp className="w-5 h-5" /></div>
-                  <span className="text-sm font-bold text-foreground">0</span>
+                  <div className="text-primary"><ArrowUp className="w-5 h-5" /></div>
+                  <span className="text-sm font-bold text-primary">1</span>
                 </div>
                 
                 {/* Sağ Taraf: İçerik */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-3 flex-wrap">
-                    <Badge variant="secondary" className="text-xs rounded-full bg-emerald-500/10 text-emerald-600 border-none hover:bg-secondary/25">Motivasyon</Badge>
+                    <Badge variant="secondary" className="text-xs rounded-full bg-primary/10 text-primary border-none hover:bg-secondary/25">Motivasyon</Badge>
                   </div>
                   
                   <p className="text-foreground leading-relaxed mb-4 text-[15px]">
                     Dün gece tam pes edip projeyi bırakmayı düşünüyordum ama sabah kalkıp tekrar denedim ve sonunda hatayı çözdüm! Bazen sadece derin bir nefes alıp baştan başlamak yetiyormuş.
                   </p>
                   
+                  <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground flex-wrap pt-3 border-t border-border/50"></div>
+
                   {/* Meta Satırı */}
                   <div className="flex items-center text-[13px] text-muted-foreground mt-2">
                     <Avatar avatarId="darth-vader" size="xs" /> 
                     <span className="font-medium text-foreground/80 ml-2">Bilgisayar Mühendisliği</span>
-                    <span className="ml-3">26 May 14:13</span>
+                    <span className="ml-3">24 Nis 14:13</span>
                     
                     <div className="flex items-center gap-1.5 ml-4">
                       <MessageSquare className="w-4 h-4" />
