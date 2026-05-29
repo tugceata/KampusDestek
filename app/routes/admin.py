@@ -29,6 +29,52 @@ def _admin_required(current_user_id: int):
 # MODERASYON VE RAPOR YONETIMI
 # -------------------------------------------------------------------
 
+# -------------------------------------------------------------------
+# ADMIN GENEL SILME YETKILERI
+# -------------------------------------------------------------------
+
+@admin_bp.route('/posts/<int:post_id>', methods=['DELETE'])
+@jwt_required()
+def admin_delete_post(post_id):
+    """Admin herhangi bir forum postunu (ozel veya duyuru) silebilir."""
+    current_user_id = int(get_jwt_identity())
+    error_response = _admin_required(current_user_id)
+    if error_response: return error_response
+
+    post = ForumPost.query.get(post_id)
+    if not post:
+        return jsonify({"error": "Gonderi bulunamadi."}), 404
+
+    db.session.delete(post)
+    db.session.commit()
+
+    return jsonify({"message": "Gonderi kalici olarak silindi."}), 200
+
+
+@admin_bp.route('/pdr-users/<int:user_id>', methods=['DELETE'])
+@jwt_required()
+def delete_pdr_user(user_id):
+    """Admin tarafindan PDR uzmani hesabini siler."""
+    current_user_id = int(get_jwt_identity())
+    error_response = _admin_required(current_user_id)
+    if error_response: return error_response
+
+    target = User.query.get(user_id)
+    if not target:
+        return jsonify({"error": "Kullanici bulunamadi."}), 404
+
+    if target.role != UserRole.pdr_uzmani:
+        return jsonify({"error": "Bu islem yalnizca PDR uzmanlari icin kullanilabilir."}), 400
+
+    # AuthUser silinince User + AnonymousProfile + tum cascade'ler otomatik gider
+    if target.auth:
+        db.session.delete(target.auth)
+    else:
+        db.session.delete(target)
+
+    db.session.commit()
+    return jsonify({"message": "PDR uzmani hesabi silindi."}), 200
+
 @admin_bp.route('/reports', methods=['GET'])
 @jwt_required()
 def get_reports():
