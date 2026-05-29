@@ -12,21 +12,20 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
-  const [isLoading, setIsLoading] = useState(false); // 💡 Yeni: Butona basıldığında yüklenme efekti için
+  const [isLoading, setIsLoading] = useState(false);
   
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const handleLogin = async (e: React.FormEvent) => {
+const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     
-
     if (!email.endsWith("@istanbularel.edu.tr") && !email.endsWith("@arel.edu.tr")) {
       toast({ title: "Hata", description: "Sadece @istanbularel.edu.tr veya @arel.edu.tr uzantılı mail adresleri ile giriş yapabilirsiniz.", variant: "destructive" });
       return;
     }
 
-    setIsLoading(true); // İstek başlarken butonu pasife alıp döndürüyoruz
+    setIsLoading(true);
 
     try {
       const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -36,30 +35,41 @@ export default function LoginPage() {
         password: password
       });
 
-      const { token, role } = response.data;
+      const { token, role, department, user_id } = response.data;
 
-      // Tokenlar lclstrg da tutulur
       localStorage.setItem("token", token);
       if (role) localStorage.setItem("userRole", role);
+      if (department) localStorage.setItem("userDepartment", department);
+      if (user_id) localStorage.setItem("user_id", user_id); // Kimlik gizleme güvenliği için user_id'yi de ekledim
 
-      // Başarı mesajı verip Dashboard'a yönlendirilir.
       toast({ title: "Giriş Başarılı", description: "Hoş geldin!", variant: "default" });
-      navigate("/dashboard");
+
+      // 🚀 ROL BAZLI YÖNLENDİRME (DÜZELTİLEN KISIM)
+      if (role === "admin") {
+        navigate("/admin-dashboard");
+      } else if (role === "pdr_uzmani") {
+        navigate("/pdr-dashboard");
+      } else {
+        navigate("/dashboard");
+      }
 
     } catch (error: any) {
-      // 6. Backend "Şifre yanlış" veya "Böyle biri yok" derse buraya düşüyoruz
       console.error("Giriş hatası:", error);
-      
-      // Backend'den gelen özel hata mesajını (örneğin: "Şifre hatalı") yakalayıp ekrana basıyoruz
+
+      // Email doğrulanmamış: verify sayfasına yönlendir
+      if (error.response?.data?.requires_verification) {
+        toast({
+          title: "E-posta Doğrulanmamış",
+          description: "Hesabını aktive etmek için mailine gelen kodu gir.",
+        });
+        navigate("/email-dogrula", { state: { email } });
+        return;
+      }
+
       const errorMessage = error.response?.data?.error || error.response?.data?.message || "E-posta veya şifre hatalı!";
-      
-      toast({ 
-        title: "Giriş Başarısız", 
-        description: errorMessage, 
-        variant: "destructive" 
-      });
+      toast({ title: "Giriş Başarısız", description: errorMessage, variant: "destructive" });
     } finally {
-      setIsLoading(false); // İstek bitince (olumlu veya olumsuz) butonu normale döndür
+      setIsLoading(false);
     }
   };
 

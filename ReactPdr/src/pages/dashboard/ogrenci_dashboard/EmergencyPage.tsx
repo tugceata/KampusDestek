@@ -62,7 +62,7 @@ export default function EmergencyPage() {
   return (
     <div className="max-w-3xl mx-auto space-y-8">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-        <h1 className="font-display text-2xl font-bold text-foreground mb-2">
+        <h1 className="font-display text-2xl font-bold text-foreground text-primary mb-2">
           Destek Sayfası
         </h1>
         <p className="text-muted-foreground">
