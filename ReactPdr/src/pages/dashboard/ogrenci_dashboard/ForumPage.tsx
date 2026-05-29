@@ -431,9 +431,9 @@ const executeAdminDelete = async () => {
                               {canRequestCommentIdentity && (
                                 <button
                                   onClick={() => openIdentityRequest(activePostDetails.id, comment.id, comment.content)}
-                                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-destructive/70 hover:text-white hover:bg-destructive transition-all duration-200 border border-transparent hover:border-destructive text-[10px] font-semibold"
+                                  className="flex items-center gap-1.5 text-orange-500 hover:text-orange-600 hover:bg-orange-50 px-2 py-1 rounded-lg transition-colors font-medium text-xs"
                                 >
-                                  <UserSearch className="w-3.5 h-3.5" /> Kimlik Talep Et
+                                  <UserSearch className="w-4 h-4" /> Kimlik Talep Et
                                 </button>
                               )}
 
@@ -506,30 +506,39 @@ const executeAdminDelete = async () => {
       <Dialog open={identityModalOpen} onOpenChange={setIdentityModalOpen}>
         <DialogContent className="rounded-3xl max-w-md border-0 shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="font-display text-destructive flex items-center gap-2 text-xl">
+            <DialogTitle className="font-display text-orange-600 flex items-center gap-2 text-xl">
               <UserSearch className="w-6 h-6" /> Kimlik Talebi Oluştur
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-5 py-2">
-            <div className="bg-destructive/5 p-4 rounded-2xl border border-destructive/20 text-xs text-destructive">
+            <div className="bg-orange-500/10 p-4 rounded-2xl border border-orange-500/20 text-sm text-orange-700 font-medium leading-relaxed">
               Öğrencinin kendine veya başkasına zarar verme riski olduğunu düşünüyorsanız admin onayına kimlik ifşa talebi gönderebilirsiniz.
             </div>
             <div className="space-y-2">
               <label className="text-xs font-bold text-muted-foreground uppercase">Gerekçeniz (Zorunlu):</label>
               <textarea
-                className="w-full rounded-2xl border border-input bg-background p-4 text-sm resize-none min-h-[120px] focus:ring-2 focus:ring-destructive/50 outline-none"
+                className="w-full rounded-2xl border border-border bg-muted/30 p-4 text-sm resize-none min-h-[120px] focus:ring-2 focus:ring-orange-500/50 focus:bg-background outline-none transition-all"
                 placeholder="Örn: Öğrenci intihar imasında bulunmuş, acil müdahale gerekiyor..."
                 value={identityReason}
                 onChange={(e: any) => setIdentityReason(e.target.value)}
                 disabled={isSubmitting}
               />
-              <p className="text-[10px] text-right text-muted-foreground">{identityReason.length}/10 karakter</p>
+              <p className="text-[10px] text-right text-muted-foreground font-medium">{identityReason.length}/10 karakter</p>
             </div>
 
-            <Button variant="destructive" className="w-full rounded-2xl h-12 font-bold shadow-lg shadow-destructive/20" onClick={handleSubmitIdentityRequest} disabled={isSubmitting || identityReason.length < 10}>
-              {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-              Talebi Admine Gönder
-            </Button>
+            <div className="flex gap-3 mt-2">
+              <Button variant="outline" className="flex-1 rounded-2xl h-12" onClick={() => setIdentityModalOpen(false)}>
+                İptal
+              </Button>
+              <Button 
+                className="flex-1 rounded-2xl h-12 font-bold bg-orange-500 hover:bg-orange-600 text-white shadow-lg shadow-orange-500/20 transition-transform active:scale-95 disabled:opacity-50" 
+                onClick={handleSubmitIdentityRequest} 
+                disabled={isSubmitting || identityReason.length < 10}
+              >
+                {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                Talebi Gönder
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
@@ -571,41 +580,53 @@ const executeAdminDelete = async () => {
           <div className="space-y-5 py-2">
             {!revealedStudent ? (
               <>
-                <div className="bg-emergency/5 p-4 rounded-2xl border border-emergency/20 text-xs text-emergency">
-                  <b>Dikkat:</b> Bu işlem sistem tarafından loglanacaktır. Sadece ciddi durumlarda kullanın.
+                <div className="bg-emergency/10 p-4 rounded-2xl border border-emergency/20 text-sm text-emergency font-medium leading-relaxed">
+                  <b>Dikkat:</b> Bu işlem sistem tarafından anında loglanacaktır. Lütfen sadece ciddi acil durumlarda kullanın.
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-bold uppercase text-muted-foreground">Erişim Nedeni (Min 10 Karakter):</label>
                   <textarea
-                    className="w-full rounded-2xl border border-input bg-background p-4 text-sm min-h-[120px] focus:ring-2 focus:ring-emergency/50 outline-none resize-none"
+                    className="w-full rounded-2xl border border-border bg-muted/30 p-4 text-sm min-h-[120px] focus:ring-2 focus:ring-emergency/50 focus:bg-background outline-none resize-none transition-all"
                     placeholder="Örn: Ciddi ruh sağlığı endişesi nedeniyle müdahale gerekiyor..."
                     value={revealReason}
                     onChange={(e) => setRevealReason(e.target.value)}
                   />
-                  <p className="text-right text-[10px] text-muted-foreground">{revealReason.length}/10 karakter</p>
+                  <p className="text-right text-[10px] text-muted-foreground font-medium">{revealReason.length}/10 karakter</p>
                 </div>
-                <Button
-                  variant="destructive" className="w-full font-bold h-12 rounded-2xl shadow-lg shadow-emergency/20 transition-transform active:scale-95"
-                  disabled={revealReason.length < 10} onClick={handleRevealIdentity}
-                >
-                  Kimliği Görüntüle ve Logla
-                </Button>
+                <div className="flex gap-3 mt-2">
+                  <Button variant="outline" className="flex-1 rounded-2xl h-12" onClick={() => setRevealModalOpen(false)}>İptal</Button>
+                  <Button
+                    className="flex-[2] font-bold h-12 rounded-2xl bg-emergency hover:bg-red-700 text-white shadow-lg shadow-emergency/20 transition-transform active:scale-95 disabled:opacity-50"
+                    disabled={revealReason.length < 10} onClick={handleRevealIdentity}
+                  >
+                    Görüntüle ve Logla
+                  </Button>
+                </div>
               </>
             ) : (
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-gradient-to-b from-background to-emergency/5 p-6 rounded-3xl border border-emergency/20 space-y-4">
+              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-gradient-to-b from-background to-emergency/5 p-6 rounded-3xl border border-emergency/20 space-y-5">
                 <div className="text-center">
                   <div className="w-16 h-16 bg-emergency/10 rounded-full flex items-center justify-center mx-auto mb-3">
                     <Eye className="w-8 h-8 text-emergency" />
                   </div>
                   <h3 className="font-bold text-lg text-foreground">Öğrenci Kimliği</h3>
                 </div>
-                <div className="grid grid-cols-2 gap-4 text-sm bg-background/50 p-4 rounded-xl border border-emergency/10">
-                   <div className="space-y-1"><p className="text-[10px] text-muted-foreground uppercase">ID</p><p className="font-mono font-bold">{revealedStudent.user_id}</p></div>
-                   <div className="space-y-1"><p className="text-[10px] text-muted-foreground uppercase">Email</p><p className="font-bold truncate">{revealedStudent.email}</p></div>
-                   <div className="space-y-1"><p className="text-[10px] text-muted-foreground uppercase">Bölüm</p><p className="font-bold">{revealedStudent.department}</p></div>
-                   <div className="space-y-1"><p className="text-[10px] text-muted-foreground uppercase">Sınıf</p><p className="font-bold">{revealedStudent.grade}. Sınıf</p></div>
+                
+                {/* YENİ TASARIM: Tek kolon, taşmaları önleyen (break-words) yapı */}
+                <div className="flex flex-col gap-4 text-sm bg-background/80 p-5 rounded-2xl border border-emergency/10 shadow-inner">
+                   <div className="flex flex-col"><span className="text-[10px] text-muted-foreground uppercase font-bold">Öğrenci ID</span><span className="font-mono font-bold text-base text-primary">#{revealedStudent.user_id}</span></div>
+                   <div className="flex flex-col"><span className="text-[10px] text-muted-foreground uppercase font-bold">Arel E-Posta</span><span className="font-bold text-base break-words">{revealedStudent.email}</span></div>
+                   <div className="flex flex-col"><span className="text-[10px] text-muted-foreground uppercase font-bold">Bölüm</span><span className="font-bold break-words leading-tight">{revealedStudent.department}</span></div>
+                   
+                   <div className="flex justify-between items-center pt-3 border-t border-border/50">
+                      <div className="flex flex-col"><span className="text-[10px] text-muted-foreground uppercase font-bold">Sınıf</span><span className="font-bold">{revealedStudent.grade}. Sınıf</span></div>
+                      <div className="flex flex-col text-right"><span className="text-[10px] text-muted-foreground uppercase font-bold">Sistemdeki Adı</span><span className="font-bold">{revealedStudent.anonymous_name}</span></div>
+                   </div>
                 </div>
-                <Button variant="outline" className="w-full rounded-2xl h-12 mt-2" onClick={() => setRevealModalOpen(false)}>Kapat</Button>
+                
+                <Button className="w-full rounded-2xl h-12 mt-2 bg-foreground text-background hover:bg-foreground/90 font-bold transition-transform active:scale-95" onClick={() => setRevealModalOpen(false)}>
+                  Kimliği Kapat
+                </Button>
               </motion.div>
             )}
           </div>
@@ -856,9 +877,9 @@ const executeAdminDelete = async () => {
                         {canRequestIdentity && (
                           <button
                             onClick={() => openIdentityRequest(post.id)}
-                            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-destructive/70 hover:text-white hover:bg-destructive transition-all duration-200 border border-transparent hover:border-destructive text-[10px] font-semibold"
+                            className="flex items-center gap-1.5 text-orange-500 hover:text-orange-600 hover:bg-orange-50 px-2 py-1 rounded-lg transition-colors font-medium text-xs"
                           >
-                            <UserSearch className="w-3.5 h-3.5" /> Kimlik Talep Et
+                            <UserSearch className="w-4 h-4" /> Kimlik Talep Et
                           </button>
                         )}
 

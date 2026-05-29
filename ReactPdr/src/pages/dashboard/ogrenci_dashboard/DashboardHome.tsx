@@ -380,8 +380,11 @@ export default function DashboardHome() {
                   axisLine={false} 
                   tickLine={false} 
                   tickMargin={10}
-                  tick={{ fontSize: 13, fill: "hsl(var(--muted-foreground))" }} 
+                  /* fill kısmını currentColor yaparak temanın metin rengini almasını sağladık */
+                  tick={{ fontSize: 13, fill: "currentColor" }} 
+                  className="text-muted-foreground" /* Tailwind'in dinamik gri rengi */
                 />
+                
                 <YAxis 
                   domain={[0, 5]} 
                   ticks={[1, 2, 3, 4, 5]} 
@@ -393,11 +396,20 @@ export default function DashboardHome() {
                   tick={{ fontSize: 24, dy: 7 }} 
                   tickFormatter={(v) => moodEmojis[v - 1]?.emoji || ""} 
                 />
+                
                 <Tooltip 
                   cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }}
                   formatter={(v: any) => [moodEmojis[v - 1]?.label, "Mood"]} 
-                  labelStyle={{ color: 'black' }} 
+                  /* Siyah rengi currentColor ile değiştirdik, arka planı da temaya bağladık */
+                  labelStyle={{ color: "currentColor", fontWeight: "bold" }} 
+                  contentStyle={{ 
+                    backgroundColor: "hsl(var(--background))", 
+                    borderColor: "hsl(var(--border))", 
+                    color: "currentColor",
+                    borderRadius: "12px"
+                  }}
                 />
+                
                 <Bar 
                   dataKey="mood" 
                   fill="hsl(253 75% 65%)" 

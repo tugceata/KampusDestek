@@ -159,7 +159,8 @@ export default function RegisterPage() {
   const [year, setYear] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  
+  const [confirmPassword, setConfirmPassword] = useState("");
+
   const [kvkkAccepted, setKvkkAccepted] = useState(false);
   const [kvkkModalOpen, setKvkkModalOpen] = useState(false);
   const [isScrolledToBottom, setIsScrolledToBottom] = useState(false); // 🆕 Eklendi
@@ -199,10 +200,16 @@ export default function RegisterPage() {
       return;
     }
 
+    if (password !== confirmPassword) {
+      toast({ title: "Hata", description: "Şifreler eşleşmiyor.", variant: "destructive" });
+      return;
+    }
+
     if (!kvkkAccepted) {
       setKvkkModalOpen(true);
       return;
     }
+
 
     setIsLoading(true);
 
@@ -338,6 +345,24 @@ export default function RegisterPage() {
               </button>
             </div>
           </div>
+
+          <div className="space-y-2">
+          <Label htmlFor="reg-password-confirm">Şifre Tekrar</Label>
+          <div className="relative">
+            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              id="reg-password-confirm"
+              type={showPass ? "text" : "password"}
+              placeholder="••••••••"
+              className="pl-10 rounded-xl"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+              minLength={8}
+              disabled={isLoading}
+            />
+          </div>
+        </div>
 
           <Button variant="hero" className="w-full py-6 font-bold" type="submit" disabled={isLoading}>
             {isLoading ? (

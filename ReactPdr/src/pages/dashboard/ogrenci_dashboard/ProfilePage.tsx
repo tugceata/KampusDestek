@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,11 @@ import Avatar from "@/components/Avatar";
 import BadgeChip from "@/components/BadgeChip";
 import { AVATAR_CONFIG, AVATAR_CATEGORIES, getAvatarConfig } from "@/config/avatars";
 
+
+import { Eye, EyeOff } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+
 /* --- Sabit Veriler --- */
 const moodEmojis = [
   { emoji: "😢", label: "Çok Kötü", value: 1 },
@@ -26,12 +31,6 @@ const moodEmojis = [
   { emoji: "🤩", label: "Harika", value: 5 },
 ];
 
-const settingsItems = [
-  { icon: Settings, label: "Profili Düzenle" },
-  { icon: Shield, label: "Gizlilik" },
-  { icon: HelpCircle, label: "Yardım" },
-  { icon: Info, label: "Hakkında" },
-];
 
 const extractDate = (dateVal: any) => {
   if (!dateVal) return "";
@@ -65,6 +64,32 @@ export default function ProfilePage() {
   const [selectedAvatarInModal, setSelectedAvatarInModal] = useState<string>("default-student");
   const [avatarCategoryFilter, setAvatarCategoryFilter] = useState<string>(AVATAR_CATEGORIES[0]);
   const [isSavingAvatar, setIsSavingAvatar] = useState(false);
+
+  // Profili Düzenle
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [selectedGrade, setSelectedGrade] = useState<string>("");
+  const [isSavingGrade, setIsSavingGrade] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrentPass, setShowCurrentPass] = useState(false);
+  const [showNewPass, setShowNewPass] = useState(false);
+  const [isSavingPassword, setIsSavingPassword] = useState(false);
+
+  // Hesap silme
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteConfirmed, setDeleteConfirmed] = useState(false);
+  const [deleteHoldProgress, setDeleteHoldProgress] = useState(0);
+  const [isHolding, setIsHolding] = useState(false);
+  const holdIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [showDeleteSection, setShowDeleteSection] = useState(false);
+  const [showDeletePass, setShowDeletePass] = useState(false);
+
+  // Gizlilik, Hakkında, Yardım
+  const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
+  const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
 
   /* --- Profil Verilerini Cek --- */
   useEffect(() => {
@@ -118,6 +143,108 @@ export default function ProfilePage() {
     }
     return data;
   };
+
+    const handleHoldStart = () => {
+    if (!deletePassword || !deleteConfirmed || isDeletingAccount) return;
+    setIsHolding(true);
+    setDeleteHoldProgress(0);
+
+    let progress = 0;
+    holdIntervalRef.current = setInterval(() => {
+      progress += 2;
+      setDeleteHoldProgress(progress);
+      if (progress >= 100) {
+        clearInterval(holdIntervalRef.current!);
+        setIsHolding(false);
+        setDeleteHoldProgress(0);
+        handleDeleteAccount();
+      }
+    }, 100); // 100ms * 50 adım = 5 saniye
+  };
+
+  const handleHoldEnd = () => {
+    if (holdIntervalRef.current) {
+      clearInterval(holdIntervalRef.current);
+    }
+    setIsHolding(false);
+    setDeleteHoldProgress(0);
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!deletePassword) {
+      toast({ description: "Şifrenizi girin.", variant: "destructive" });
+      return;
+    }
+    setIsDeletingAccount(true);
+    try {
+      const token = localStorage.getItem("token");
+      await axios.delete(`${apiUrl}/api/user/profile/delete-account`, {
+        headers: { Authorization: `Bearer ${token}` },
+        data: { password: deletePassword }
+      });
+      toast({ title: "Hesap Silindi", description: "Hesabınız kalıcı olarak silindi." });
+      localStorage.clear();
+      navigate("/");
+    } catch (error: any) {
+      toast({
+        description: error.response?.data?.error || "Hesap silinemedi.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsDeletingAccount(false);
+    }
+  };
+
+  const handleGradeUpdate = async () => {
+  if (!selectedGrade) return;
+  setIsSavingGrade(true);
+  try {
+    const token = localStorage.getItem("token");
+    const config = { headers: { Authorization: `Bearer ${token}` } };
+    await axios.put(`${apiUrl}/api/user/profile/update-grade`, { grade: selectedGrade }, config);
+    setProfileData((prev: any) => ({
+      ...prev,
+      user_info: { ...prev.user_info, grade: parseInt(selectedGrade) }
+    }));
+    toast({ description: "Sınıf bilgisi güncellendi!" });
+  } catch (error: any) {
+    toast({ description: error.response?.data?.error || "Güncellenemedi.", variant: "destructive" });
+  } finally {
+    setIsSavingGrade(false);
+  }
+};
+
+    const handlePasswordChange = async () => {
+      if (!currentPassword || !newPassword || !confirmPassword) {
+        toast({ description: "Tüm alanları doldurun.", variant: "destructive" });
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        toast({ description: "Yeni şifreler eşleşmiyor.", variant: "destructive" });
+        return;
+      }
+      if (newPassword.length < 8) {
+        toast({ description: "Yeni şifre en az 8 karakter olmalıdır.", variant: "destructive" });
+        return;
+      }
+      setIsSavingPassword(true);
+      try {
+        const token = localStorage.getItem("token");
+        const config = { headers: { Authorization: `Bearer ${token}` } };
+        await axios.put(`${apiUrl}/api/user/profile/change-password`, {
+          current_password: currentPassword,
+          new_password: newPassword
+        }, config);
+        toast({ description: "Şifreniz güncellendi!" });
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+      } catch (error: any) {
+        toast({ description: error.response?.data?.error || "Şifre değiştirilemedi.", variant: "destructive" });
+      } finally {
+        setIsSavingPassword(false);
+      }
+    };
 
   /* --- Stat Kart Tikla --- */
   const handleStatClick = (label: string) => {
@@ -237,6 +364,13 @@ export default function ProfilePage() {
   const earnedBadges: string[] = profileData.user_info?.earned_badges || [];
   const visibleBadges: string[] = profileData.user_info?.visible_badges || [];
   
+  const settingsItems = [
+    { icon: Settings,   label: "Profili Düzenle", onClick: () => { setSelectedGrade(String(profileData.user_info.grade)); setIsEditProfileOpen(true); } },
+    { icon: Shield,     label: "Gizlilik",        onClick: () => setIsPrivacyOpen(true) },
+    { icon: HelpCircle, label: "Yardım",           onClick: () => setIsHelpOpen(true) },
+    { icon: Info,       label: "Hakkında",         onClick: () => setIsAboutOpen(true) },
+  ];
+
   const dynamicStats = [
     { icon: Flame,        label: "Seri Gün",     value: profileData.stats.mood_streak,     clickable: false },
     { icon: BarChart3,    label: "Mood Kaydı",   value: profileData.stats.total_moods,     clickable: false },
@@ -369,34 +503,40 @@ export default function ProfilePage() {
         <div className="flex-1 min-h-[200px] outline-none [&_.recharts-wrapper]:!outline-none [&_.recharts-surface]:!outline-none [&_svg]:!outline-none">
           <ResponsiveContainer width="100%" height={250}>
             <BarChart data={weeklyChartData} margin={{ top: 20, right: 10, left: 0, bottom: 0 }}>
-              <XAxis
-                dataKey="day"
-                axisLine={false}
-                tickLine={false}
-                tickMargin={10}
-                tick={{ fontSize: 13, fill: "hsl(var(--muted-foreground))" }}
-              />
-              <YAxis
-                domain={[0, 5]}
-                ticks={[1, 2, 3, 4, 5]}
-                interval={0}
-                axisLine={false}
-                tickLine={false}
-                width={40}
-                tickMargin={5}
-                tick={{ fontSize: 24, dy: 7 }}
-                tickFormatter={(v) => moodEmojis[v - 1]?.emoji || ""}
-              />
-              <Tooltip
-                cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }}
-                formatter={(v: any) => [moodEmojis[v - 1]?.label, "Mood"]}
-                labelStyle={{ color: "black" }}
-                contentStyle={{
-                  borderRadius: "12px",
-                  border: "none",
-                  boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
-                }}
-              />
+              <XAxis 
+                  dataKey="day" 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tickMargin={10}
+                  /* fill kısmını currentColor yaparak temanın metin rengini almasını sağladık */
+                  tick={{ fontSize: 13, fill: "currentColor" }} 
+                  className="text-muted-foreground" /* Tailwind'in dinamik gri rengi */
+                />
+                
+                <YAxis 
+                  domain={[0, 5]} 
+                  ticks={[1, 2, 3, 4, 5]} 
+                  interval={0} 
+                  axisLine={false} 
+                  tickLine={false} 
+                  width={40} 
+                  tickMargin={5}
+                  tick={{ fontSize: 24, dy: 7 }} 
+                  tickFormatter={(v) => moodEmojis[v - 1]?.emoji || ""} 
+                />
+                
+                <Tooltip 
+                  cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }}
+                  formatter={(v: any) => [moodEmojis[v - 1]?.label, "Mood"]} 
+                  /* Siyah rengi currentColor ile değiştirdik, arka planı da temaya bağladık */
+                  labelStyle={{ color: "currentColor", fontWeight: "bold" }} 
+                  contentStyle={{ 
+                    backgroundColor: "hsl(var(--background))", 
+                    borderColor: "hsl(var(--border))", 
+                    color: "currentColor",
+                    borderRadius: "12px"
+                  }}
+                />
               <Bar dataKey="mood" fill="hsl(253 75% 65%)" radius={[6, 6, 6, 6]} barSize={30} />
             </BarChart>
           </ResponsiveContainer>
@@ -408,6 +548,7 @@ export default function ProfilePage() {
         {settingsItems.map((s) => (
           <button
             key={s.label}
+            onClick={s.onClick}
             className="w-full flex items-center gap-3 p-3 rounded-xl text-foreground hover:bg-muted transition-colors text-sm font-medium"
           >
             <s.icon className="w-4 h-4 text-muted-foreground" />
@@ -655,6 +796,312 @@ export default function ProfilePage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* ⚙️ PROFİLİ DÜZENLE MODALI */}
+      <Dialog open={isEditProfileOpen} onOpenChange={setIsEditProfileOpen}>
+        <DialogContent className="rounded-3xl max-w-md flex flex-col p-6 max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-xl font-display">
+              <Settings className="w-5 h-5 text-primary" /> Profili Düzenle
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-6 mt-4">
+
+            {/* Anonim İsim */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase text-muted-foreground">Anonim İsmin</label>
+              <div className="flex items-center gap-3 p-3 bg-muted/30 rounded-xl border border-border">
+                <span className="text-sm font-medium text-foreground">{profileData.user_info.anonymous_name}</span>
+                <span className="ml-auto text-[10px] text-muted-foreground bg-muted px-2 py-1 rounded-lg">Değiştirilemez</span>
+              </div>
+            </div>
+
+            {/* Sınıf Güncelle */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase text-muted-foreground">Sınıf</label>
+              <div className="flex gap-2">
+                <Select value={selectedGrade} onValueChange={setSelectedGrade}>
+                  <SelectTrigger className="rounded-xl flex-1">
+                    <SelectValue placeholder="Sınıf seç" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[1, 2, 3, 4].map((y) => (
+                      <SelectItem key={y} value={String(y)}>{y}. Sınıf</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  onClick={handleGradeUpdate}
+                  disabled={isSavingGrade || selectedGrade === String(profileData.user_info.grade)}
+                  className="rounded-xl px-4"
+                >
+                  {isSavingGrade ? <Loader2 className="w-4 h-4 animate-spin" /> : "Kaydet"}
+                </Button>
+              </div>
+            </div>
+
+            {/* Şifre Değiştir */}
+            <div className="space-y-3">
+              <label className="text-xs font-bold uppercase text-muted-foreground">Şifre Değiştir</label>
+
+              <div className="relative">
+                <input
+                  type={showCurrentPass ? "text" : "password"}
+                  placeholder="Mevcut şifre"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full rounded-xl border border-input bg-background px-4 py-3 pr-10 text-sm outline-none focus:ring-2 focus:ring-primary/50"
+                />
+                <button type="button" onClick={() => setShowCurrentPass(!showCurrentPass)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                  {showCurrentPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+
+              <div className="relative">
+                <input
+                  type={showNewPass ? "text" : "password"}
+                  placeholder="Yeni şifre (min. 8 karakter)"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full rounded-xl border border-input bg-background px-4 py-3 pr-10 text-sm outline-none focus:ring-2 focus:ring-primary/50"
+                />
+                <button type="button" onClick={() => setShowNewPass(!showNewPass)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                  {showNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+
+              <input
+                type="password"
+                placeholder="Yeni şifre tekrar"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="w-full rounded-xl border border-input bg-background px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary/50"
+              />
+
+              <Button
+                onClick={handlePasswordChange}
+                disabled={isSavingPassword || !currentPassword || !newPassword || !confirmPassword}
+                className="w-full rounded-xl"
+              >
+                {isSavingPassword ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                Şifreyi Güncelle
+              </Button>
+            </div>
+          </div>
+
+          {/* Hesap Sil */}
+          <div className="space-y-3 pt-4 border-t border-border mt-2">
+            <button
+              type="button"
+              onClick={() => {
+                setShowDeleteSection(!showDeleteSection);
+                setDeletePassword("");
+                setDeleteConfirmed(false);
+                setDeleteHoldProgress(0);
+              }}
+              className="w-full flex items-center justify-between text-xs font-bold uppercase text-emergency hover:text-emergency/80 transition-colors py-1"
+            >
+              <span>⚠ Hesabı Kalıcı Sil</span>
+              <span>{showDeleteSection ? "▲" : "▼"}</span>
+            </button>
+
+            {showDeleteSection && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                className="space-y-3 p-4 bg-emergency/5 rounded-2xl border border-emergency/20"
+              >
+                <p className="text-xs text-emergency leading-relaxed">
+                  Bu işlem <strong>geri alınamaz.</strong> Tüm verilerín, forum gönderilerin, ruh hali kayıtların ve rozetlerin kalıcı olarak silinecek.
+                </p>
+
+                <div className="relative">
+                  <input
+                    type={showDeletePass ? "text" : "password"}
+                    placeholder="Şifrenizi girin"
+                    value={deletePassword}
+                    onChange={(e) => {
+                      setDeletePassword(e.target.value);
+                      setDeleteConfirmed(false);
+                    }}
+                    className="w-full rounded-xl border border-emergency/30 bg-background px-4 py-3 pr-10 text-sm outline-none focus:ring-2 focus:ring-emergency/50"
+                  />
+                  <button type="button" onClick={() => setShowDeletePass(!showDeletePass)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                    {showDeletePass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+
+                <div className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    id="delete-confirm"
+                    checked={deleteConfirmed}
+                    onChange={(e) => setDeleteConfirmed(e.target.checked)}
+                    disabled={!deletePassword}
+                    className="mt-0.5 w-4 h-4 accent-red-500 cursor-pointer"
+                  />
+                  <label htmlFor="delete-confirm" className="text-xs text-muted-foreground cursor-pointer leading-relaxed">
+                    Hesabımı ve tüm verilerimi kalıcı olarak silmek istediğimi onaylıyorum.
+                  </label>
+                </div>
+
+                {/* Basılı tut butonu */}
+                <button
+                  type="button"
+                  onMouseDown={handleHoldStart}
+                  onMouseUp={handleHoldEnd}
+                  onMouseLeave={handleHoldEnd}
+                  onTouchStart={handleHoldStart}
+                  onTouchEnd={handleHoldEnd}
+                  disabled={!deletePassword || !deleteConfirmed || isDeletingAccount}
+                  className="relative w-full rounded-xl overflow-hidden h-12 font-bold text-sm
+                    bg-emergency/10 text-emergency border border-emergency/30
+                    disabled:opacity-40 disabled:cursor-not-allowed
+                    enabled:cursor-pointer select-none"
+                >
+                  <div
+                    className="absolute inset-0 bg-emergency origin-left"
+                    style={{ transform: `scaleX(${deleteHoldProgress / 100})`, transition: "none" }}
+                  />
+                  <span className="relative z-10 flex items-center justify-center gap-2">
+                    {isDeletingAccount ? (
+                      <><Loader2 className="w-4 h-4 animate-spin" /> Siliniyor...</>
+                    ) : isHolding ? (
+                      `Basılı tut... %${Math.round(deleteHoldProgress)}`
+                    ) : (
+                      "Silmek için basılı tut"
+                    )}
+                  </span>
+                </button>
+              </motion.div>
+            )}
+          </div>
+
+        </DialogContent>
+      </Dialog>
+
+      {/* 🔒 GİZLİLİK MODALI */}
+      <Dialog open={isPrivacyOpen} onOpenChange={setIsPrivacyOpen}>
+        <DialogContent className="rounded-3xl max-w-2xl max-h-[85vh] flex flex-col p-6 overflow-hidden">
+          <DialogHeader>
+            <DialogTitle className="font-display text-lg">Gizlilik Politikası</DialogTitle>
+            <p className="text-xs text-muted-foreground">Son güncelleme: Mayıs 2026</p>
+          </DialogHeader>
+          <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 text-sm text-muted-foreground space-y-5 leading-relaxed py-2">
+            <div>
+              <h3 className="font-bold text-foreground mb-1">Gizliliğiniz Bizim İçin Önceliklidir</h3>
+              <p>KampüsDestek olarak kullanıcılarımızın gizliliğini en üst düzeyde korumayı taahhüt ediyoruz.</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-foreground mb-1">Topladığımız Bilgiler</h3>
+              <p><strong>Zorunlu:</strong> Üniversite e-posta adresi, bölüm ve sınıf bilgisi.</p>
+              <p className="mt-1"><strong>İsteğe bağlı:</strong> Günlük ruh hali kayıtları, forum paylaşımları, test cevapları.</p>
+              <p className="mt-1"><strong>Toplamadıklarımız:</strong> İsim/soyisim, telefon, adres, fotoğraf, konum, çerez izleme verisi.</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-foreground mb-1">Bilgilerinizi Nasıl Koruyoruz</h3>
+              <p>Şifreler bcrypt ile saklanır. Üç katmanlı veritabanı yapısıyla kimlik bilgileri forum verilerinden fiziksel olarak ayrılır. Admin kimlik erişimi gerekçe + log zorunluluğuna tabidir.</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-foreground mb-1">Kimlerle Paylaşırız</h3>
+              <p>PDR birimi yalnızca anonim istatistikleri görür. Ciddi güvenlik vakalarında admin gerekçe yazarak ve log tutarak kimlik bilgisine erişebilir. Reklam şirketleri veya üçüncü taraflarla kesinlikle paylaşılmaz.</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-foreground mb-1">Hesap Silme</h3>
+              <p>Hesabınızı sildiğinizde tüm kişisel verileriniz, forum gönderileriniz ve ruh hali kayıtlarınız kalıcı olarak silinir.</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-foreground mb-1">İletişim</h3>
+              <p>kampusdestek@istanbularel.edu.tr</p>
+              <p>Arel Üniversitesi PDR Birimi: 0212 867 25 00</p>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ❓ YARDIM MODALI */}
+      <Dialog open={isHelpOpen} onOpenChange={setIsHelpOpen}>
+        <DialogContent className="rounded-3xl max-w-lg max-h-[85vh] flex flex-col p-6 overflow-hidden">
+          <DialogHeader>
+            <DialogTitle className="font-display text-lg flex items-center gap-2">
+              <HelpCircle className="w-5 h-5 text-primary" /> Yardım
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 text-sm text-muted-foreground space-y-5 leading-relaxed py-2">
+            <div className="space-y-4">
+              {[
+                { q: "Kimliğim gerçekten gizli mi?", a: "Evet. Forumda sadece bölüm bilgin görünür. İsmin, soyadın ve e-posta adresin hiçbir kullanıcıya gösterilmez." },
+                { q: "Şifremi unuttum, ne yapmalıyım?", a: "Giriş sayfasındaki 'Şifremi Unuttum' bağlantısını kullan. Okul mailine sıfırlama kodu gelir." },
+                { q: "Rozet nasıl kazanırım?", a: "Testleri tamamlayarak ve ruh hali takibini düzenli yaparak rozet kazanabilirsin. Seri günler arttıkça yeni rozetler açılır." },
+                { q: "Bir içeriği nasıl şikayet ederim?", a: "Forum gönderilerinde 'Bildir' butonuna tıklayarak şikayet oluşturabilirsin. 3 şikayete ulaşan içerikler otomatik gizlenir." },
+                { q: "Hesabımı nasıl silebilirim?", a: "Profil sayfasında 'Profili Düzenle' bölümünden hesabını kalıcı olarak silebilirsin. Bu işlem geri alınamaz." },
+              ].map((item, i) => (
+                <div key={i} className="p-4 bg-muted/30 rounded-2xl border border-border">
+                  <p className="font-bold text-foreground mb-1">{item.q}</p>
+                  <p>{item.a}</p>
+                </div>
+              ))}
+            </div>
+            <div className="p-4 bg-primary/5 rounded-2xl border border-primary/20 mt-4">
+              <p className="font-bold text-foreground mb-2">📞 Destek</p>
+              <p>kampusdestek@istanbularel.edu.tr</p>
+              <p className="mt-1">PDR Birimi: <strong>0212 867 25 00</strong></p>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ℹ️ HAKKINDA MODALI */}
+      <Dialog open={isAboutOpen} onOpenChange={setIsAboutOpen}>
+        <DialogContent className="rounded-3xl max-w-2xl max-h-[85vh] flex flex-col p-6 overflow-hidden">
+          <DialogHeader>
+            <DialogTitle className="font-display text-lg flex items-center gap-2">
+              <Info className="w-5 h-5 text-primary" /> Hakkında
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 text-sm text-muted-foreground space-y-5 leading-relaxed py-2">
+            <div className="text-center py-4">
+              <h2 className="text-2xl font-display font-bold text-primary mb-2">KampüsDestek</h2>
+              <p className="text-base font-medium text-foreground">Yalnız Değilsin. KampüsDestek Yanında.</p>
+            </div>
+
+            <p>KampüsDestek, İstanbul Arel Üniversitesi öğrencilerinin ruh sağlığını desteklemek ve akran dayanışmasını güçlendirmek amacıyla geliştirilen anonim bir platformdur.</p>
+
+            <div>
+              <h3 className="font-bold text-foreground mb-1">Misyonumuz</h3>
+              <p>Öğrencilerin ruh sağlığı konusunda farkındalık oluşturmak, anonim bir ortamda kendilerini güvenle ifade edebilecekleri bir alan sunmak ve ihtiyaç duyanları profesyonel destek kaynaklarına yönlendirmek.</p>
+            </div>
+
+            <div>
+              <h3 className="font-bold text-foreground mb-2">Geliştirici Ekip</h3>
+              <div className="space-y-2">
+                {[
+                  { name: "Sinem Karaaslan", role: "Product Owner" },
+                  { name: "Tuğçe Ata", role: "Scrum Master" },
+                  { name: "Şüheda Nur Gül", role: "Backend Developer" },
+                  { name: "Burç Perçin", role: "Frontend Developer" },
+                  { name: "Şevval Yıldız", role: "Test & Tasarım" },
+                ].map((m) => (
+                  <div key={m.name} className="flex justify-between items-center p-3 bg-muted/30 rounded-xl">
+                    <span className="font-medium text-foreground">{m.name}</span>
+                    <span className="text-xs bg-primary/10 text-primary font-bold px-2 py-1 rounded-lg">{m.role}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-center text-muted-foreground mt-3">İstanbul Arel Üniversitesi — Bilgisayar Mühendisliği — 2026</p>
+            </div>
+
+            <div className="p-4 bg-muted/30 rounded-2xl border border-border text-xs text-center">
+              KampüsDestek, profesyonel psikolojik destek hizmetinin yerine geçmez. Acil durumlarda <strong>112 ALO Acil Destek Hattı</strong>'nı (7/24) arayınız.
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 }
