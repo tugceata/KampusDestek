@@ -26,6 +26,7 @@ import {
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import Avatar from "@/components/Avatar";
 
 /* --- Navigation Configuration --- */
 const studentNavItems = [
@@ -159,6 +160,7 @@ export default function DashboardLayout() {
 
   /* --- Student Warning System States --- */
   const [warningData, setWarningData] = useState<any>(null);
+  const [userAvatar, setUserAvatar] = useState<string>("default-student");
   const [warningOpen, setWarningOpen] = useState(false);
   const [isAcknowledging, setIsAcknowledging] = useState(false);
 
@@ -181,6 +183,7 @@ export default function DashboardLayout() {
   useEffect(() => {
     if (!isAdmin && !isPdr) {
       checkWarnings();
+      fetchUserProfile();
     }
     if (isPdr) {
       fetchPdrNotifications(false);
@@ -203,6 +206,21 @@ export default function DashboardLayout() {
       }
     } catch (e) {
       console.error("Failed to check user warnings", e);
+    }
+  };
+
+  const fetchUserProfile = async () => {
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) return;
+      const res = await axios.get(`${apiUrl}/api/auth/profile-summary`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.data?.user_info?.avatar_id) {
+        setUserAvatar(res.data.user_info.avatar_id);
+      }
+    } catch (e) {
+      console.error("Avatar bilgisi çekilemedi", e);
     }
   };
 
@@ -320,7 +338,7 @@ export default function DashboardLayout() {
                   to="/dashboard/profil"
                   className="relative flex items-center justify-center w-10 h-10 rounded-full bg-background border-2 border-primary overflow-hidden group hover:border-primary hover:bg-primary/10 hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-1 transition-all duration-300"
                 >
-                  <User className="w-5 h-5 text-foreground transition-transform duration-300 group-hover:scale-110 group-hover:text-primary" />
+                  <Avatar avatarId={userAvatar} size="sm" />
                 </Link>
               ) : (
                 <button

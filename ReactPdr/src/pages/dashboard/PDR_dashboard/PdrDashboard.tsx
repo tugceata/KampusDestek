@@ -314,6 +314,9 @@ export default function PdrDashboard() {
                   />
                 </PieChart>
               </ResponsiveContainer>
+              <p className="text-[10px] text-muted-foreground text-center italic">
+              30 günün sonunda sıfırlanır.
+            </p>
             </div>
           ) : (
             <div className="h-[300px] flex items-center justify-center text-muted-foreground">Yeterli veri bulunamadı.</div>
@@ -503,8 +506,8 @@ export default function PdrDashboard() {
                       stroke="#64748b"
                       tickLine={false}
                       axisLine={false}
-                      tick={{ fill: "#64748b", fontSize: 11 }}
-                      angle={-20}
+                      tick={{ fill: "#64748b", fontSize: 12 }}
+                      angle={0}
                       textAnchor="end"
                       interval={0}
                       height={70}

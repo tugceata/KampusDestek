@@ -48,6 +48,14 @@ const getTodayStr = () => {
 
 const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
+// Streak rozetleri için kullanıcı dostu mesajlar
+const STREAK_BADGE_MESSAGES: Record<string, { title: string; message: string }> = {
+  "seri-3":  { title: "🌱 Yeni Başlayan", message: "3 günlük seri! Harika başladın." },
+  "seri-7":  { title: "🔥 Haftalık Şampiyon", message: "Tam bir hafta! Düzenli hayata adım attın." },
+  "seri-14": { title: "💪 Demir İrade", message: "İki hafta kesintisiz! Bu artık alışkanlık." },
+  "seri-30": { title: "👑 Aylık Maestro", message: "30 gün! Sen artık ustasın." },
+};
+
 export default function DashboardHome() {
   const [selectedMood, setSelectedMood] = useState<number | null>(null);
   const [moodNote, setMoodNote] = useState("");
@@ -144,50 +152,62 @@ export default function DashboardHome() {
   }, [toast]); 
 
   const handleSaveMood = async () => {
-    if (!selectedMood) return;
-    setIsLoading(true);
+  if (!selectedMood) return;
+  setIsLoading(true);
 
-    try {
-      const token = localStorage.getItem("token");
-      
-      const response = await axios.post(
-        `${apiUrl}/api/mood`,
-        { mood_value: selectedMood, note: moodNote },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+  try {
+    const token = localStorage.getItem("token");
 
-      toast({ description: response.data.message, variant: "default" });
-      setIsVotedToday(true);
-      
-      const newEntry = response.data.entry;
-      setWeeklyData(prevData => {
-        const existingIndex = prevData.findIndex(p => extractDate(p.entry_date) === extractDate(newEntry.entry_date));
-        if (existingIndex >= 0) {
-          const updatedData = [...prevData];
-          updatedData[existingIndex] = newEntry; 
-          return updatedData;
-        } else {
-          return [...prevData, newEntry];
-        }
-      });
+    const response = await axios.post(
+      `${apiUrl}/api/mood`,
+      { mood_value: selectedMood, note: moodNote },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
 
-      // Alarm durumunu anında arka planda tekrar soruyoruz
-      const alertRes = await axios.get(`${apiUrl}/api/mood/alert`, { headers: { Authorization: `Bearer ${token}` } });
-      if (alertRes.data.warning) {
-        setMoodAlertData(alertRes.data); 
-      } else {
-        setMoodAlertData(null); 
-      }
+    toast({ description: response.data.message, variant: "default" });
+    setIsVotedToday(true);
 
-    } catch (error: any) {
-      toast({ title: "Hata", description: error.response?.data?.error || "Kaydedilemedi", variant: "destructive" });
-      if (error.response?.status === 401) {
-        localStorage.removeItem("token");
-      }
-    } finally {
-      setIsLoading(false);
+    // 🆕 STREAK ROZETI KAZANILDIYSA KUTLA
+    if (response.data.new_badge) {
+      const badgeInfo = STREAK_BADGE_MESSAGES[response.data.new_badge];
+      setTimeout(() => {
+        toast({
+          title: badgeInfo?.title || "🎉 Yeni rozet kazandın!",
+          description: badgeInfo?.message || "Profiline yeni bir rozet eklendi!",
+          duration: 5000,
+        });
+      }, 900); // İlk toast'tan sonra göster, üst üste binmesin
     }
-  };
+
+    const newEntry = response.data.entry;
+    setWeeklyData(prevData => {
+      const existingIndex = prevData.findIndex(p => extractDate(p.entry_date) === extractDate(newEntry.entry_date));
+      if (existingIndex >= 0) {
+        const updatedData = [...prevData];
+        updatedData[existingIndex] = newEntry;
+        return updatedData;
+      } else {
+        return [...prevData, newEntry];
+      }
+    });
+
+    // Alarm durumunu arka planda tekrar sor
+    const alertRes = await axios.get(`${apiUrl}/api/mood/alert`, { headers: { Authorization: `Bearer ${token}` } });
+    if (alertRes.data.warning) {
+      setMoodAlertData(alertRes.data);
+    } else {
+      setMoodAlertData(null);
+    }
+
+  } catch (error: any) {
+    toast({ title: "Hata", description: error.response?.data?.error || "Kaydedilemedi", variant: "destructive" });
+    if (error.response?.status === 401) {
+      localStorage.removeItem("token");
+    }
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   const generateChartData = () => {
     const data = [];

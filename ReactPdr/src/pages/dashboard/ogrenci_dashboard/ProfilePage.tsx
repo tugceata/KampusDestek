@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   BarChart3, MessageSquare, Flame, Settings, LogOut, Shield,
   HelpCircle, Info, Loader2, Calendar, ArrowUp, Pencil, Award,
-  Sparkles, Check
+  Sparkles, Check, Trophy, Package, Settings2
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
@@ -56,7 +56,11 @@ export default function ProfilePage() {
   const [isPostsModalOpen, setIsPostsModalOpen] = useState(false);
   const [isCommentsModalOpen, setIsCommentsModalOpen] = useState(false);
 
-  // 🆕 Avatar secim modali
+  const [isInventoryOpen, setIsInventoryOpen] = useState(false);
+  const [tempVisibleBadges, setTempVisibleBadges] = useState<string[]>([]);
+  const [isSavingInventory, setIsSavingInventory] = useState(false);
+
+  // Avatar secim modali
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const [selectedAvatarInModal, setSelectedAvatarInModal] = useState<string>("default-student");
   const [avatarCategoryFilter, setAvatarCategoryFilter] = useState<string>(AVATAR_CATEGORIES[0]);
@@ -130,7 +134,6 @@ export default function ProfilePage() {
     const currentAvatar = profileData?.user_info?.avatar_id || "default-student";
     setSelectedAvatarInModal(currentAvatar);
 
-    // Mevcut avatarın kategorisini açık başlat
     const currentConfig = getAvatarConfig(currentAvatar);
     setAvatarCategoryFilter(currentConfig.category);
 
@@ -168,32 +171,45 @@ export default function ProfilePage() {
     }
   };
 
-  /* --- Rozet Görünürlüğünü Değiştir (A) --- */
-  const handleToggleBadgeVisibility = async (badgeId: string) => {
-    const currentlyVisible = profileData.user_info?.visible_badges?.includes(badgeId);
+  const openInventory = () => {
+    setTempVisibleBadges([...visibleBadges]);
+    setIsInventoryOpen(true);
+  };
+
+  const toggleBadgeSelection = (badgeId: string) => {
+    setTempVisibleBadges((prev) =>
+      prev.includes(badgeId)
+        ? prev.filter((b) => b !== badgeId)
+        : [...prev, badgeId]
+    );
+  };
+
+  const saveInventory = async () => {
+    setIsSavingInventory(true);
     try {
       const token = localStorage.getItem("token");
       const config = { headers: { Authorization: `Bearer ${token}` } };
-      
+
       const res = await axios.put(
-        `${apiUrl}/api/user/profile/badge-visibility`,
-        { badge_id: badgeId, visible: !currentlyVisible },
+        `${apiUrl}/api/user/profile/badge-visibility/bulk`,
+        { visible_badges: tempVisibleBadges },
         config
       );
-      
+
       setProfileData((prev: any) => ({
         ...prev,
         user_info: { ...prev.user_info, visible_badges: res.data.visible_badges },
       }));
-      
-      toast({
-        description: !currentlyVisible ? "Rozet artık görünür ✨" : "Rozet gizlendi",
-      });
+
+      toast({ description: "Rozet vitrinin güncellendi! ✨" });
+      setIsInventoryOpen(false);
     } catch (error: any) {
       toast({
-        description: error.response?.data?.error || "Görünürlük değiştirilemedi.",
+        description: error.response?.data?.error || "Vitrin güncellenemedi.",
         variant: "destructive",
       });
+    } finally {
+      setIsSavingInventory(false);
     }
   };
 
@@ -218,19 +234,9 @@ export default function ProfilePage() {
   const weeklyChartData = generateChartData(profileData.weekly_moods);
   const currentAvatarId = profileData.user_info?.avatar_id || "default-student";
 
-  // 🆕 B) visibleBadges değişkenini hesapla
   const earnedBadges: string[] = profileData.user_info?.earned_badges || [];
   const visibleBadges: string[] = profileData.user_info?.visible_badges || [];
   
-  // Gorunurleri once goster, gizlenenleri sona
-  const sortedBadges = [...earnedBadges].sort((a, b) => {
-    const aVisible = visibleBadges.includes(a);
-    const bVisible = visibleBadges.includes(b);
-    if (aVisible && !bVisible) return -1;
-    if (!aVisible && bVisible) return 1;
-    return 0;
-  });
-
   const dynamicStats = [
     { icon: Flame,        label: "Seri Gün",     value: profileData.stats.mood_streak,     clickable: false },
     { icon: BarChart3,    label: "Mood Kaydı",   value: profileData.stats.total_moods,     clickable: false },
@@ -247,7 +253,6 @@ export default function ProfilePage() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        {/* Avatar (tiklanabilir, kalem ikonu ile) */}
         <button
           onClick={openAvatarModal}
           className="relative inline-block mx-auto mb-4 group focus:outline-none"
@@ -267,53 +272,61 @@ export default function ProfilePage() {
         </p>
       </motion.div>
 
-      {/* 🏅 ROZETLER (C) */}
+      {/* 🏆 ROZET VITRINI */}
       <motion.div
         className="glass-card rounded-2xl p-5"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.05 }}
       >
-        <div className="flex items-center gap-2 mb-3 flex-wrap">
-          <Award className="w-5 h-5 text-primary" />
-          <h3 className="font-display font-bold text-foreground">Rozetlerim</h3>
-          {earnedBadges.length > 0 && (
-            <>
+        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+          <div className="flex items-center gap-2">
+            <Trophy className="w-5 h-5 text-primary" />
+            <h3 className="font-display font-bold text-foreground">Rozet Vitrini</h3>
+            {earnedBadges.length > 0 && (
               <span className="text-xs font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
-                {earnedBadges.length}
+                {visibleBadges.length}/{earnedBadges.length}
               </span>
-              <span className="text-[10px] text-muted-foreground ml-auto">
-                {visibleBadges.length} görünür · {earnedBadges.length - visibleBadges.length} gizli
-              </span>
-            </>
+            )}
+          </div>
+
+          {earnedBadges.length > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={openInventory}
+              className="rounded-xl text-xs"
+            >
+              <Settings2 className="w-3.5 h-3.5 mr-1.5" />
+              Düzenle
+            </Button>
           )}
         </div>
-        
+
         {earnedBadges.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-6 text-center">
-            <Sparkles className="w-8 h-8 text-muted-foreground/40 mb-2" />
+          <div className="flex flex-col items-center justify-center py-8 text-center">
+            <Sparkles className="w-10 h-10 text-muted-foreground/40 mb-3" />
             <p className="text-sm text-muted-foreground">
-              Henüz rozetin yok. Testleri çözerek rozetler kazanabilirsin!
+              Henüz rozetin yok. Testleri çözerek ve seri yaparak rozet kazan!
             </p>
           </div>
-        ) : (
-          <>
-            <div className="flex flex-wrap gap-4 mb-3 pt-2">
-              {sortedBadges.map((badgeId) => (
-                <BadgeChip
-                  key={badgeId}
-                  badgeId={badgeId}
-                  isVisible={visibleBadges.includes(badgeId)}
-                  onToggleVisibility={() => handleToggleBadgeVisibility(badgeId)}
-                  size="md"
-                  showStatusIndicator
-                />
-              ))}
-            </div>
-            <p className="text-[10px] text-muted-foreground italic text-center mt-2">
-              Tıklayarak rozeti profilde göster veya gizle · Üzerine gelince açıklama görünür
+        ) : visibleBadges.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center border-2 border-dashed border-border rounded-2xl">
+            <Trophy className="w-10 h-10 text-muted-foreground/40 mb-3" />
+            <p className="text-sm text-muted-foreground mb-3">
+              Vitrinin boş. {earnedBadges.length} rozetin var, hangilerini göstereceğini seç!
             </p>
-          </>
+            <Button size="sm" onClick={openInventory} className="rounded-xl">
+              <Package className="w-4 h-4 mr-1.5" />
+              Rozetleri Seç
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-4 justify-center py-3">
+            {visibleBadges.map((badgeId) => (
+              <BadgeChip key={badgeId} badgeId={badgeId} size="lg" />
+            ))}
+          </div>
         )}
       </motion.div>
 
@@ -473,7 +486,95 @@ export default function ProfilePage() {
         </DialogContent>
       </Dialog>
 
-      {/* 🎭 AVATAR SECIM MODALI (YENI) */}
+      {/* 📦 ENVANTER MODALI */}
+      <Dialog open={isInventoryOpen} onOpenChange={setIsInventoryOpen}>
+        <DialogContent className="rounded-3xl max-w-2xl max-h-[85vh] flex flex-col p-6 overflow-hidden">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-xl font-display">
+              <Package className="w-5 h-5 text-primary" />
+              Rozet Envanterim
+            </DialogTitle>
+            <p className="text-xs text-muted-foreground mt-1">
+              Vitrinde göstermek istediğin rozetlere tıkla
+            </p>
+          </DialogHeader>
+
+          {/* Seçim sayacı */}
+          <div className="flex items-center justify-between py-3 px-1 border-b border-border">
+            <span className="text-sm font-bold text-foreground">
+              {tempVisibleBadges.length}/{earnedBadges.length} seçili
+            </span>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setTempVisibleBadges([...earnedBadges])}
+                className="text-xs font-bold text-primary hover:underline"
+                disabled={tempVisibleBadges.length === earnedBadges.length}
+              >
+                Tümünü Seç
+              </button>
+              <span className="text-muted-foreground">·</span>
+              <button
+                onClick={() => setTempVisibleBadges([])}
+                className="text-xs font-bold text-muted-foreground hover:text-destructive hover:underline"
+                disabled={tempVisibleBadges.length === 0}
+              >
+                Hiçbiri
+              </button>
+            </div>
+          </div>
+
+          {/* Rozet Grid */}
+          <div className="flex-1 overflow-y-auto custom-scrollbar mt-2 pr-4 pl-4 pb-10 ">
+            {earnedBadges.length === 0 ? (
+              <div className="text-center py-10 text-muted-foreground text-sm">
+                Henüz hiç rozetin yok.
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4 py-4">
+                {earnedBadges.map((badgeId) => {
+                  const isSelected = tempVisibleBadges.includes(badgeId);
+                  return (
+                    <div key={badgeId} className="flex justify-center">
+                      <BadgeChip
+                        badgeId={badgeId}
+                        size="lg"
+                        onClick={() => toggleBadgeSelection(badgeId)}
+                        selected={isSelected}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Aksiyon Butonları */}
+          <div className="flex gap-3 pt-4 mt-2 border-t border-border">
+            <Button
+              variant="outline"
+              className="flex-1 rounded-xl"
+              onClick={() => setIsInventoryOpen(false)}
+              disabled={isSavingInventory}
+            >
+              İptal
+            </Button>
+            <Button
+              className="flex-1 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
+              onClick={saveInventory}
+              disabled={isSavingInventory}
+            >
+              {isSavingInventory ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+              ) : (
+                <Check className="w-4 h-4 mr-2" />
+              )}
+              Vitrini Kaydet
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 🎭 AVATAR SECIM MODALI */}
       <Dialog open={isAvatarModalOpen} onOpenChange={setIsAvatarModalOpen}>
         <DialogContent className="rounded-3xl max-w-3xl max-h-[90vh] flex flex-col p-6 overflow-hidden">
           <DialogHeader>

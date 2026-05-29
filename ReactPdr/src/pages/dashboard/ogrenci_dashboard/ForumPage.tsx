@@ -16,7 +16,7 @@ import {
 import axios from "axios";
 import { useToast } from "@/hooks/use-toast";
 
-import Avatar from "@/components/Avatar"; // 🆕
+import Avatar from "@/components/Avatar";
 
 const categories = [
   { label: "Tümü", value: "all" },
@@ -348,9 +348,9 @@ export default function ForumPage() {
 
       {/* YORUMLAR MODALI */}
       <Dialog open={commentModalOpen} onOpenChange={setCommentModalOpen}>
-        <DialogContent className="rounded-2xl p-6 border-primary/50 hover:shadow-lg hover:shadow-primary/20 max-h-[90vh] flex flex-col">
+        <DialogContent className="rounded-3xl p-6 border-primary/50 hover:shadow-lg hover:shadow-primary/20 max-h-[90vh] flex flex-col">
           <DialogHeader>
-            <DialogTitle className="font-display text-primary">Yorumlar</DialogTitle>
+            <DialogTitle className="font-display text-primary text-xl">Yorumlar</DialogTitle>
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto pr-2 space-y-4 my-2 custom-scrollbar">
@@ -365,11 +365,10 @@ export default function ForumPage() {
                   )}
                   <p className="text-sm text-foreground mb-3">{activePostDetails.content}</p>
 
-                  {/* 🆕 Avatar + Bolum */}
                   <div className="flex items-center gap-2">
                     <Avatar avatarId={activePostDetails.author_avatar_id} size="xs" />
                     <span className={`text-xs font-bold ${activePostDetails.is_pdr_announcement ? "text-primary" : "text-muted-foreground"}`}>
-                      {activePostDetails.is_pdr_announcement ? "Yetkili Duyurusu" : activePostDetails.author_department}
+                      {activePostDetails.author_department || "Yetkili"}
                     </span>
                   </div>
                 </div>
@@ -387,37 +386,37 @@ export default function ForumPage() {
                       const canRevealCommentIdentity = isAdmin && !isOwnComment && !isCommentAuthorPdr;
 
                       return (
-                        <div key={comment.id} className="glass-card rounded-2xl p-3 hover:border-primary/50 bg-background border border-border">
-                          {/* Yorum icerigi */}
-                          <p className="text-sm text-foreground mb-2">{comment.content}</p>
+                        <div key={comment.id} className="glass-card rounded-2xl p-4 hover:border-primary/50 bg-background border border-border">
+                          <p className="text-sm text-foreground mb-3">{comment.content}</p>
 
                           <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-2 gap-2 flex-wrap">
                             <div className="flex items-center gap-2">
-                              {/* 🆕 Yorum sahibi avatari */}
                               <Avatar avatarId={comment.author_avatar_id} size="xs" />
                               <span className={`font-medium ${isCommentAuthorPdr ? "text-primary font-bold" : "text-primary/80"}`}>
-                                {isCommentAuthorPdr ? "🛡️ PDR Uzmanı" : comment.author_department}
+                                {isCommentAuthorPdr ? `🛡️ ${comment.author_department || "Yetkili"}` : comment.author_department}
                               </span>
                               <span>{formatTime(comment.created_at)}</span>
                             </div>
 
-                            {canRequestCommentIdentity && (
-                              <button
-                                onClick={() => openIdentityRequest(activePostDetails.id, comment.id, comment.content)}
-                                className="flex items-center gap-1 text-destructive/70 hover:text-destructive transition-colors font-semibold"
-                              >
-                                <UserSearch className="w-3.5 h-3.5" /> Kimlik Talep Et
-                              </button>
-                            )}
+                            <div className="flex items-center gap-2 ml-auto">
+                              {canRequestCommentIdentity && (
+                                <button
+                                  onClick={() => openIdentityRequest(activePostDetails.id, comment.id, comment.content)}
+                                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-destructive/70 hover:text-white hover:bg-destructive transition-all duration-200 border border-transparent hover:border-destructive text-[10px] font-semibold"
+                                >
+                                  <UserSearch className="w-3.5 h-3.5" /> Kimlik Talep Et
+                                </button>
+                              )}
 
-                            {canRevealCommentIdentity && (
-                              <button
-                                onClick={() => openRevealModal(activePostDetails.id, comment.id, comment.content)}
-                                className="flex items-center gap-1 text-emergency hover:text-red-700 transition-colors font-bold"
-                              >
-                                <Eye className="w-3.5 h-3.5" /> Kimliği Gör
-                              </button>
-                            )}
+                              {canRevealCommentIdentity && (
+                                <button
+                                  onClick={() => openRevealModal(activePostDetails.id, comment.id, comment.content)}
+                                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-emergency hover:text-white hover:bg-emergency transition-all duration-200 border border-transparent hover:border-emergency text-[10px] font-bold"
+                                >
+                                  <Eye className="w-3.5 h-3.5" /> Kimliği Gör
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
                       )
@@ -430,17 +429,17 @@ export default function ForumPage() {
             )}
           </div>
 
-          <div className="flex items-center gap-2 pt-2 border-t border-border mt-auto">
+          <div className="flex items-center gap-2 pt-4 border-t border-border mt-auto">
             <Input
               placeholder={isPdrOrAdmin ? "Yetkili olarak yorum yap..." : "Yorumunu yaz..."}
               value={newComment}
               onChange={(e: any) => setNewComment(e.target.value)}
               disabled={isSubmitting || isLoadingComments}
-              className="rounded-2xl ring-primary/50 border-primary/50 hover:ring-primary/75"
+              className="rounded-2xl ring-primary/50 border-primary/50 hover:ring-primary/75 h-12"
               onKeyDown={(e: any) => { if(e.key === 'Enter') handleSendComment() }}
             />
-            <Button onClick={handleSendComment} disabled={!newComment.trim() || isSubmitting || isLoadingComments} className="hover:scale-110 rounded-xl px-3">
-              {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            <Button onClick={handleSendComment} disabled={!newComment.trim() || isSubmitting || isLoadingComments} className="hover:scale-105 transition-transform rounded-2xl h-12 px-5 shadow-md shadow-primary/20">
+              {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
             </Button>
           </div>
         </DialogContent>
@@ -448,7 +447,7 @@ export default function ForumPage() {
 
       {/* ŞIKAYET MODALI */}
       <Dialog open={reportModalOpen} onOpenChange={setReportModalOpen}>
-        <DialogContent className="rounded-2xl p-6 border-emergency/50 hover:shadow-lg hover:shadow-emergency/20 max-w-sm">
+        <DialogContent className="rounded-3xl p-6 border-emergency/50 hover:shadow-lg hover:shadow-emergency/20 max-w-sm">
           <DialogHeader>
             <DialogTitle className="font-display text-emergency flex items-center gap-2">
               <Flag className="w-5 h-5" /> Gönderiyi Bildir
@@ -476,20 +475,20 @@ export default function ForumPage() {
 
       {/* PDR KIMLIK TALEP MODALI */}
       <Dialog open={identityModalOpen} onOpenChange={setIdentityModalOpen}>
-        <DialogContent className="rounded-2xl p-6 border-destructive/50 hover:shadow-lg hover:shadow-destructive/20 max-w-md">
+        <DialogContent className="rounded-3xl max-w-md border-0 shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="font-display text-destructive flex items-center gap-2">
-              <UserSearch className="w-5 h-5" /> Kimlik Talebi Oluştur
+            <DialogTitle className="font-display text-destructive flex items-center gap-2 text-xl">
+              <UserSearch className="w-6 h-6" /> Kimlik Talebi Oluştur
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-2">
-            <p className="text-sm text-muted-foreground">
+          <div className="space-y-5 py-2">
+            <div className="bg-destructive/5 p-4 rounded-2xl border border-destructive/20 text-xs text-destructive">
               Öğrencinin kendine veya başkasına zarar verme riski olduğunu düşünüyorsanız admin onayına kimlik ifşa talebi gönderebilirsiniz.
-            </p>
+            </div>
             <div className="space-y-2">
-              <label className="text-xs font-bold text-foreground">Gerekçeniz (Zorunlu):</label>
+              <label className="text-xs font-bold text-muted-foreground uppercase">Gerekçeniz (Zorunlu):</label>
               <textarea
-                className="w-full rounded-xl border border-destructive/30 focus:border-destructive/70 focus:ring-1 focus:ring-destructive/50 bg-background p-3 text-sm resize-none h-28"
+                className="w-full rounded-2xl border border-input bg-background p-4 text-sm resize-none min-h-[120px] focus:ring-2 focus:ring-destructive/50 outline-none"
                 placeholder="Örn: Öğrenci intihar imasında bulunmuş, acil müdahale gerekiyor..."
                 value={identityReason}
                 onChange={(e: any) => setIdentityReason(e.target.value)}
@@ -498,7 +497,7 @@ export default function ForumPage() {
               <p className="text-[10px] text-right text-muted-foreground">{identityReason.length}/10 karakter</p>
             </div>
 
-            <Button variant="destructive" className="w-full rounded-2xl p-3 border-muted font-bold hover:shadow-lg hover:-translate-y-0.5" onClick={handleSubmitIdentityRequest} disabled={isSubmitting || identityReason.length < 10}>
+            <Button variant="destructive" className="w-full rounded-2xl h-12 font-bold shadow-lg shadow-destructive/20" onClick={handleSubmitIdentityRequest} disabled={isSubmitting || identityReason.length < 10}>
               {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
               Talebi Admine Gönder
             </Button>
@@ -508,20 +507,22 @@ export default function ForumPage() {
 
       {/* ADMIN KIMLIK GORME MODALI */}
       <Dialog open={revealModalOpen} onOpenChange={setRevealModalOpen}>
-        <DialogContent className="rounded-2xl max-w-md">
+        <DialogContent className="rounded-3xl max-w-md border-0 shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-emergency">
+            <DialogTitle className="flex items-center gap-2 text-emergency text-xl font-display">
               <ShieldAlert className="w-6 h-6" /> Kritik Kimlik Erişimi
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-4">
+          <div className="space-y-5 py-2">
             {!revealedStudent ? (
               <>
-                <p className="text-sm text-muted-foreground">Bu işlem sistem tarafından <b>loglanacaktır</b>. Sadece ciddi durumlarda kullanın.</p>
+                <div className="bg-emergency/5 p-4 rounded-2xl border border-emergency/20 text-xs text-emergency">
+                  <b>Dikkat:</b> Bu işlem sistem tarafından loglanacaktır. Sadece ciddi durumlarda kullanın.
+                </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase">Erişim Nedeni (Min 10 Karakter):</label>
+                  <label className="text-xs font-bold uppercase text-muted-foreground">Erişim Nedeni (Min 10 Karakter):</label>
                   <textarea
-                    className="w-full rounded-xl border border-input bg-background p-3 text-sm h-28 focus:ring-2 focus:ring-emergency/50 outline-none resize-none"
+                    className="w-full rounded-2xl border border-input bg-background p-4 text-sm min-h-[120px] focus:ring-2 focus:ring-emergency/50 outline-none resize-none"
                     placeholder="Örn: Ciddi ruh sağlığı endişesi nedeniyle müdahale gerekiyor..."
                     value={revealReason}
                     onChange={(e) => setRevealReason(e.target.value)}
@@ -529,27 +530,27 @@ export default function ForumPage() {
                   <p className="text-right text-[10px] text-muted-foreground">{revealReason.length}/10 karakter</p>
                 </div>
                 <Button
-                  variant="destructive" className="w-full font-bold h-12 rounded-xl transition-transform active:scale-95"
+                  variant="destructive" className="w-full font-bold h-12 rounded-2xl shadow-lg shadow-emergency/20 transition-transform active:scale-95"
                   disabled={revealReason.length < 10} onClick={handleRevealIdentity}
                 >
                   Kimliği Görüntüle ve Logla
                 </Button>
               </>
             ) : (
-              <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-emergency/5 border-2 border-emergency/20 p-5 rounded-2xl space-y-4 shadow-inner">
-                <div className="flex flex-col items-center justify-center gap-2 border-b border-emergency/20 pb-4">
-                  <ShieldAlert className="w-8 h-8 text-emergency" />
-                  <h3 className="font-bold text-emergency tracking-widest">ÖĞRENCİ KİMLİK KARTI</h3>
+              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-gradient-to-b from-background to-emergency/5 p-6 rounded-3xl border border-emergency/20 space-y-4">
+                <div className="text-center">
+                  <div className="w-16 h-16 bg-emergency/10 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <Eye className="w-8 h-8 text-emergency" />
+                  </div>
+                  <h3 className="font-bold text-lg text-foreground">Öğrenci Kimliği</h3>
                 </div>
-
-                <div className="space-y-3 text-sm bg-background p-4 rounded-xl border border-emergency/10">
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Öğrenci ID:</span> <b className="font-mono">{revealedStudent.user_id}</b></div>
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Email:</span> <b>{revealedStudent.email}</b></div>
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Bölüm:</span> <b>{revealedStudent.department}</b></div>
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Sınıf:</span> <b>{revealedStudent.grade}. Sınıf</b></div>
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Sistemdeki Adı:</span> <b>{revealedStudent.anonymous_name}</b></div>
+                <div className="grid grid-cols-2 gap-4 text-sm bg-background/50 p-4 rounded-xl border border-emergency/10">
+                   <div className="space-y-1"><p className="text-[10px] text-muted-foreground uppercase">ID</p><p className="font-mono font-bold">{revealedStudent.user_id}</p></div>
+                   <div className="space-y-1"><p className="text-[10px] text-muted-foreground uppercase">Email</p><p className="font-bold truncate">{revealedStudent.email}</p></div>
+                   <div className="space-y-1"><p className="text-[10px] text-muted-foreground uppercase">Bölüm</p><p className="font-bold">{revealedStudent.department}</p></div>
+                   <div className="space-y-1"><p className="text-[10px] text-muted-foreground uppercase">Sınıf</p><p className="font-bold">{revealedStudent.grade}. Sınıf</p></div>
                 </div>
-                <Button variant="outline" className="w-full mt-2" onClick={() => setRevealModalOpen(false)}>Kapat</Button>
+                <Button variant="outline" className="w-full rounded-2xl h-12 mt-2" onClick={() => setRevealModalOpen(false)}>Kapat</Button>
               </motion.div>
             )}
           </div>
@@ -558,7 +559,7 @@ export default function ForumPage() {
 
       {/* SILME ONAY MODALI */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
+        <DialogContent className="sm:max-w-md rounded-3xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-emergency font-display text-xl">
               <AlertTriangle className="w-6 h-6" />
@@ -598,14 +599,14 @@ export default function ForumPage() {
         </Button>
 
         <Dialog open={openAsk} onOpenChange={(open) => { setOpenAsk(open); if(!open) { setIsAnnouncement(false); } }}>
-          <DialogContent className="rounded-2xl">
+          <DialogContent className="rounded-3xl">
             <DialogHeader>
-              <DialogTitle className="font-display">{isPdrOrAdmin ? "Yeni Gönderi Oluştur" : "Yeni Soru Sor"}</DialogTitle>
+              <DialogTitle className="font-display text-xl">{isPdrOrAdmin ? "Yeni Gönderi Oluştur" : "Yeni Soru Sor"}</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4">
+            <div className="space-y-4 pt-2">
 
               {isPdrOrAdmin && (
-                <div className="flex items-center justify-between p-3 bg-primary/5 rounded-xl border border-primary/20">
+                <div className="flex items-center justify-between p-4 bg-primary/5 rounded-2xl border border-primary/20">
                   <div className="space-y-0.5">
                     <label className="text-sm font-bold text-primary flex items-center gap-2">
                       <Megaphone className="w-4 h-4" /> Duyuru Olarak Paylaş
@@ -624,10 +625,10 @@ export default function ForumPage() {
 
               {!isAnnouncement && (
                 <Select value={newPostCategory} onValueChange={setNewPostCategory}>
-                  <SelectTrigger className="rounded-xl border-primary/50 ring-primary/50 hover:ring-primary/75">
+                  <SelectTrigger className="rounded-2xl border-primary/50 ring-primary/50 hover:ring-primary/75 h-12">
                     <SelectValue placeholder="Kategori seç" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="rounded-2xl">
                     {categories.slice(1).map((c) => (
                       <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
                     ))}
@@ -636,7 +637,7 @@ export default function ForumPage() {
               )}
 
               <textarea
-                className="w-full rounded-xl border-primary/50 ring-primary/50 hover:ring-primary/75 border border-input bg-background p-3 text-sm resize-none h-32 focus:outline-none focus:ring-2 focus:ring-ring"
+                className="w-full rounded-2xl border-primary/50 ring-primary/50 hover:ring-primary/75 border border-input bg-background p-4 text-sm resize-none h-32 focus:outline-none focus:ring-2 focus:ring-ring"
                 placeholder={isAnnouncement ? "Duyuru metnini buraya yazın..." : "Sorunuzu yazın (En az 10 karakter)..."}
                 value={newPostContent}
                 onChange={(e: any) => setNewPostContent(e.target.value)}
@@ -644,10 +645,10 @@ export default function ForumPage() {
               />
 
               {!isPdrOrAdmin && (
-                <p className="text-xs text-muted-foreground">🔒 Kimliğin gizli kalacak. Sadece bölümün görünecek.</p>
+                <p className="text-xs text-muted-foreground pl-1">🔒 Kimliğin gizli kalacak. Sadece bölümün görünecek.</p>
               )}
 
-              <Button className="w-full rounded-2xl p-3 border-muted bg-primary text-white hover:bg-primary/90 group hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-0.5" onClick={handleCreatePost} disabled={isSubmitting}>
+              <Button className="w-full rounded-2xl h-12 font-bold bg-primary text-white hover:bg-primary/90 shadow-lg shadow-primary/20 transition-transform hover:-translate-y-0.5" onClick={handleCreatePost} disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                 {isAnnouncement ? "Duyuruyu Yayınla" : "Gönder"}
               </Button>
@@ -658,10 +659,10 @@ export default function ForumPage() {
 
       {/* ARAMA */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
           placeholder="İçeriklerde ara..."
-          className="pl-10 rounded-xl border-primary/50 ring-primary/50 hover:ring-primary/75"
+          className="pl-12 rounded-2xl border-primary/50 ring-primary/50 hover:ring-primary/75 h-12"
           value={search}
           onChange={(e: any) => setSearch(e.target.value)}
         />
@@ -673,9 +674,9 @@ export default function ForumPage() {
             <button
               key={c.value}
               onClick={() => setSelectedCategory(c.value)}
-              className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
+              className={`px-4 py-2 rounded-full text-xs font-bold transition-all ${
                 selectedCategory === c.value
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
                   : "bg-muted text-muted-foreground hover:bg-muted/80"
               }`}
             >
@@ -685,7 +686,7 @@ export default function ForumPage() {
         </div>
 
         <Select value={sortBy} onValueChange={setSortBy}>
-          <SelectTrigger className="w-[115px] text-left rounded-xl border-primary/20 ring-primary/50 hover:ring-primary/75 hover:border-primary/50 bg-background">
+          <SelectTrigger className="w-[130px] text-left rounded-2xl border-primary/20 ring-primary/50 hover:ring-primary/75 hover:border-primary/50 bg-background font-semibold">
             <SelectValue placeholder="Sıralama" />
           </SelectTrigger>
           <SelectContent className="rounded-xl">
@@ -720,7 +721,7 @@ export default function ForumPage() {
             return (
               <motion.div
                 key={post.id}
-                className={`rounded-2xl p-5 transition-all ${
+                className={`rounded-3xl p-6 transition-all ${
                   isDuyuru
                     ? "bg-primary/10 border-2 border-primary shadow-lg shadow-primary/10"
                     : "glass-card border-l-4 border-l-transparent hover:border-l-primary"
@@ -731,12 +732,12 @@ export default function ForumPage() {
                 <div className="flex items-start gap-4">
 
                   {!isDuyuru && (
-                    <div className="flex flex-col items-center gap-1">
+                    <div className="flex flex-col items-center gap-1 mt-1">
                       <button
                         onClick={() => handleUpvote(post.id)}
-                        className={`transition-colors ${post.is_upvoted_by_user ? "text-primary" : "text-muted-foreground hover:text-primary"}`}
+                        className={`transition-all hover:scale-110 active:scale-95 ${post.is_upvoted_by_user ? "text-primary" : "text-muted-foreground hover:text-primary"}`}
                       >
-                        <ArrowUp className="w-5 h-5" fill="none" />
+                        <ArrowUp className="w-5 h-5" strokeWidth={post.is_upvoted_by_user ? 3 : 2} />
                       </button>
                       <span className={`text-sm font-bold ${post.is_upvoted_by_user ? "text-primary" : "text-foreground"}`}>
                         {post.upvote_count}
@@ -745,78 +746,85 @@ export default function ForumPage() {
                   )}
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-2 flex-wrap">
+                    <div className="flex items-center gap-2 mb-3 flex-wrap">
                       {isDuyuru && (
-                        <Badge className="bg-primary text-primary-foreground text-xs rounded-full flex items-center gap-1">
+                        <Badge className="bg-primary text-primary-foreground text-xs rounded-full flex items-center gap-1 shadow-sm">
                           <Megaphone className="w-3 h-3" /> Duyuru
                         </Badge>
                       )}
 
                       {!isDuyuru && post.category && (
-                        <Badge variant="secondary" className="text-xs rounded-full">
+                        <Badge variant="secondary" className="text-[10px] uppercase font-bold tracking-wider rounded-full bg-primary/10 text-primary border-none">
                           {getCategoryLabel(post.category)}
                         </Badge>
                       )}
                     </div>
 
-                    <p className={`${isDuyuru ? "text-foreground font-semibold text-base" : "text-foreground"} leading-relaxed mb-3`}>
+                    <p className={`${isDuyuru ? "text-foreground font-semibold text-base" : "text-foreground"} leading-relaxed mb-4`}>
                       {post.content}
                     </p>
 
-                    {/* 🆕 META SATIRI - Avatar + Bolum + zaman + aksiyonlar */}
-                    <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
-                      <div className="flex items-center gap-2">
-                        <Avatar avatarId={post.author_avatar_id} size="xs" />
-                        <span className={`font-medium ${isDuyuru ? "text-primary font-bold" : "text-foreground/80"}`}>
-                          {isDuyuru ? "Yetkili" : post.author_department}
-                        </span>
+                    {/* YENİDEN DÜZENLENEN META SATIRI */}
+                    <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground flex-wrap pt-3 border-t border-border/50">
+                      
+                      {/* SOL TARAF: Avatar, Tarih, Yorum */}
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <Avatar avatarId={post.author_avatar_id} size="xs" />
+                          <span className={`font-medium ${isDuyuru ? "text-primary font-bold" : "text-foreground/80"}`}>
+                            {post.author_department || "Yetkili"}
+                          </span>
+                        </div>
+                        <span>{formatTime(post.created_at)}</span>
+
+                        {!isDuyuru && (
+                          <button
+                            onClick={() => openComments(post.id)}
+                            className="flex items-center gap-1.5 hover:text-primary transition-colors font-medium"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" /> {post.comment_count} Yorum
+                          </button>
+                        )}
                       </div>
-                      <span>{formatTime(post.created_at)}</span>
 
-                      {!isDuyuru && (
-                        <button
-                          onClick={() => openComments(post.id)}
-                          className="flex items-center gap-1 hover:text-primary transition-colors"
-                        >
-                          <MessageSquare className="w-3.5 h-3.5" /> {post.comment_count} Yorum
-                        </button>
-                      )}
+                      {/* SAĞ TARAF: Bildir, Kimlik Talep, Kimliği Gör, Sil */}
+                      <div className="flex items-center gap-2 sm:gap-3 ml-auto">
+                        {canReport && (
+                          <button
+                            onClick={() => openReport(post.id)}
+                            className="flex items-center gap-1.5 hover:text-emergency transition-colors font-medium"
+                          >
+                            <Flag className="w-3.5 h-3.5" /> Bildir
+                          </button>
+                        )}
 
-                      {canReport && (
-                        <button
-                          onClick={() => openReport(post.id)}
-                          className="flex items-center gap-1 hover:text-emergency transition-colors sm:ml-auto"
-                        >
-                          <Flag className="w-3.5 h-3.5" /> Bildir
-                        </button>
-                      )}
+                        {canRequestIdentity && (
+                          <button
+                            onClick={() => openIdentityRequest(post.id)}
+                            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-destructive/70 hover:text-white hover:bg-destructive transition-all duration-200 border border-transparent hover:border-destructive text-[10px] font-semibold"
+                          >
+                            <UserSearch className="w-3.5 h-3.5" /> Kimlik Talep Et
+                          </button>
+                        )}
 
-                      {canRequestIdentity && (
-                        <button
-                          onClick={() => openIdentityRequest(post.id)}
-                          className="flex items-center gap-1 text-destructive/70 hover:text-destructive transition-colors ml-4 sm:ml-2 font-semibold"
-                        >
-                          <UserSearch className="w-3.5 h-3.5" />Kimlik Talep Et
-                        </button>
-                      )}
+                        {canRevealIdentity && (
+                          <button
+                            onClick={() => openRevealModal(post.id)}
+                            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-emergency hover:text-white hover:bg-emergency transition-all duration-200 border border-transparent hover:border-emergency text-[10px] font-bold"
+                          >
+                            <Eye className="w-3.5 h-3.5" /> Kimliği Gör
+                          </button>
+                        )}
 
-                      {canRevealIdentity && (
-                        <button
-                          onClick={() => openRevealModal(post.id)}
-                          className="flex items-center gap-1 text-emergency hover:text-red-700 transition-colors ml-4 sm:ml-2 font-bold"
-                        >
-                          <Eye className="w-3.5 h-3.5" /> Kimliği Gör
-                        </button>
-                      )}
-
-                      {isPdrOrAdmin && isDuyuru && isOwnPost && (
-                        <button
-                          onClick={() => openDeleteModal(post.id)}
-                          className="flex items-center gap-1 hover:text-emergency transition-colors ml-auto text-emergency/70"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" /> Sil
-                        </button>
-                      )}
+                        {isPdrOrAdmin && isDuyuru && isOwnPost && (
+                          <button
+                            onClick={() => openDeleteModal(post.id)}
+                            className="flex items-center gap-1.5 hover:text-emergency transition-colors text-emergency/70 font-semibold"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Sil
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
