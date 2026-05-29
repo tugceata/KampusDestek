@@ -1,5 +1,0 @@
-$kind: http-request
-url: "{{base_url}}/"
-method: GET
-examples: ./.resources/API Durumu.resources/examples
-order: 1000
