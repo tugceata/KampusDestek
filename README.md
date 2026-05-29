@@ -284,7 +284,7 @@ docker compose up --build
 | Sprint 1 | 2 hafta | 16 | Auth + Mood Tracker | ✅ Tamamlandı |
 | Sprint 2 | 2 hafta | 29 | Forum + Acil Destek + Mood Alert | ✅ Tamamlandı |
 | Sprint 3 | 2 hafta | 31 | Blog + Motivasyon + PDR Panel + Admin Panel | ✅ Tamamlandı |
-| Sprint 4 | 2 hafta | — | Kişilik Testleri + İyileştirme + KVKK | 🔄 Devam Ediyor |
+| Sprint 4 | 2 hafta | — | Kişilik Testleri + İyileştirme + KVKK | ✅ Tamamlandı |
 
 **Toplam:** 18 User Story, 76+ Story Point, 4 Sprint
 
