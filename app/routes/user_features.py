@@ -123,3 +123,41 @@ def update_badge_visibility():
         "badge_id": badge_id,
         "visible": visible
     }), 200
+
+# ─────────────────────────────────────────
+# PUT /api/user/profile/badge-visibility/bulk
+# Tum visible_badges listesini bir seferde gunceller (envanter modali icin)
+# ─────────────────────────────────────────
+@user_features_bp.route('/profile/badge-visibility/bulk', methods=['PUT'])
+@jwt_required()
+def update_badge_visibility_bulk():
+    user_id = int(get_jwt_identity())
+    data = request.get_json() or {}
+    new_visible_list = data.get("visible_badges", [])
+
+    if not isinstance(new_visible_list, list):
+        return jsonify({"error": "visible_badges bir liste olmalidir."}), 400
+
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({"error": "Kullanici bulunamadi."}), 404
+
+    earned = [b for b in (user.earned_badges or "").split(",") if b]
+
+    # Sadece kazanilmis rozetleri kabul et + duplicate temizligi
+    valid_visible = []
+    seen = set()
+    for badge in new_visible_list:
+        badge = (badge or "").strip()
+        if badge and badge in earned and badge not in seen:
+            valid_visible.append(badge)
+            seen.add(badge)
+
+    user.visible_badges = ",".join(valid_visible)
+    db.session.commit()
+
+    return jsonify({
+        "message": "Rozet vitrini guncellendi.",
+        "visible_badges": valid_visible,
+        "earned_badges": earned
+    }), 200

@@ -28,6 +28,8 @@ services:
       - DATABASE_URL=postgresql://postgres:dev_password_123@db:5432/kampusdestek
       - SECRET_KEY=dev_dummy_secret_key_123
       - JWT_SECRET_KEY=dev_dummy_jwt_secret_key_123
+      - BREVO_API_KEY=xsmtpsib-f76e292a21d8f034eec3a93940626ae2303a9799914c179f06536f9633162a45-0jYnSLHKMIhm9TrA
+      - BREVO_SENDER_EMAIL=burcpercin23@istanbularel.edu.tr
     depends_on:
       db:
         # DB saglikliysa web baslar
