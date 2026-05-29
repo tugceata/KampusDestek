@@ -5,16 +5,16 @@ services:
     image: postgres:15-alpine
     restart: always
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: dev_password_123
-      POSTGRES_DB: kampusdestek
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     # Veritabaninin gercekten hazir olup olmadigini kontrol et
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d kampusdestek"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -25,11 +25,11 @@ services:
     ports:
       - "5000:5000"
     environment:
-      - DATABASE_URL=postgresql://postgres:dev_password_123@db:5432/kampusdestek
-      - SECRET_KEY=dev_dummy_secret_key_123
-      - JWT_SECRET_KEY=dev_dummy_jwt_secret_key_123
-      - BREVO_API_KEY=xsmtpsib-f76e292a21d8f034eec3a93940626ae2303a9799914c179f06536f9633162a45-0jYnSLHKMIhm9TrA
-      - BREVO_SENDER_EMAIL=burcpercin23@istanbularel.edu.tr
+      - DATABASE_URL=${DATABASE_URL}
+      - SECRET_KEY=${SECRET_KEY}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASSWORD=${SMTP_PASSWORD}
     depends_on:
       db:
         # DB saglikliysa web baslar

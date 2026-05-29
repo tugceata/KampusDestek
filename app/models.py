@@ -300,6 +300,24 @@ class BlogPost(db.Model):
     def __repr__(self):
         return f"<BlogPost {self.title[:30]}>"
 
+class VerificationCode(db.Model):
+    """Email doğrulama ve şifre sıfırlama kodları."""
+    __tablename__ = "verification_codes"
+
+    id         = db.Column(db.Integer, primary_key=True)
+    email      = db.Column(db.String(255), nullable=False, index=True)
+    code       = db.Column(db.String(6), nullable=False)
+    code_type  = db.Column(db.String(20), nullable=False)  # "register" | "reset"
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    is_used    = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime(timezone=True),
+                           default=lambda: datetime.now(timezone.utc))
+
+    def is_expired(self) -> bool:
+        return datetime.now(timezone.utc) > self.expires_at
+
+    def __repr__(self):
+        return f"<VerificationCode {self.email} type={self.code_type} used={self.is_used}>"
 
 class MotivationMessage(db.Model):
     """Sistem tarafından öğrencilere günlük olarak gösterilen motivasyon mesajları."""
