@@ -349,8 +349,11 @@ def forgot_password():
     auth_user = AuthUser.query.filter_by(email=email).first()
 
     # Güvenlik: hesap var ya da yok, aynı yanıtı dön (enumeration koruma)
-    if not auth_user or not auth_user.email_verified:
-        return jsonify({"message": "Emailiniz kayitliysa sifirlama kodu gonderildi."}), 200
+    if not auth_user:
+        return jsonify({"error": "Bu e-posta adresi sistemde kayıtlı değil."}), 404
+
+    if not auth_user.email_verified:
+        return jsonify({"error": "Bu hesap henüz doğrulanmamış. Önce e-posta doğrulaması yapın."}), 400
 
     _invalidate_old_codes(email, "reset")
     code = _generate_code()

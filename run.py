@@ -25,7 +25,7 @@ def index():
 def emergency_info():
     return {
         "crisis_lines": [
-            {"name": "182 ALO Sosyal Destek", "phone": "182", "hours": "7/24"},
+            {"name": "112 ALO Sosyal Destek", "phone": "112", "hours": "7/24"},
             {"name": "Arel PDR Birimi", "phone": "0212 867 25 00", "hours": "Mesai saatleri"},
         ],
         "techniques": {

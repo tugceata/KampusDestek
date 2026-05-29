@@ -6,6 +6,8 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.models import db, User
 
+import bcrypt
+
 user_features_bp = Blueprint('user_features', __name__)
 
 # Avatar listesi (kisaltildi, mevcut halini koru)
@@ -161,3 +163,97 @@ def update_badge_visibility_bulk():
         "visible_badges": valid_visible,
         "earned_badges": earned
     }), 200
+
+# ─────────────────────────────────────────
+# PUT /api/user/profile/update-grade
+# Sinif guncelle
+# ─────────────────────────────────────────
+@user_features_bp.route('/profile/update-grade', methods=['PUT'])
+@jwt_required()
+def update_grade():
+    user_id = int(get_jwt_identity())
+    data = request.get_json() or {}
+    new_grade = data.get("grade")
+
+    try:
+        grade_val = int(new_grade)
+        if grade_val not in [1, 2, 3, 4]:
+            raise ValueError
+    except (TypeError, ValueError):
+        return jsonify({"error": "Sinif 1-4 arasinda olmalidir."}), 400
+
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({"error": "Kullanici bulunamadi."}), 404
+
+    user.grade = grade_val
+    db.session.commit()
+
+    return jsonify({
+        "message": "Sinif bilgisi guncellendi.",
+        "grade": grade_val
+    }), 200
+
+
+# ─────────────────────────────────────────
+# PUT /api/user/profile/change-password
+# Mevcut sifre kontrolu ile sifre degistir
+# ─────────────────────────────────────────
+@user_features_bp.route('/profile/change-password', methods=['PUT'])
+@jwt_required()
+def change_password():
+    user_id = int(get_jwt_identity())
+    data = request.get_json() or {}
+    current_password = data.get("current_password") or ""
+    new_password = data.get("new_password") or ""
+
+    if not current_password or not new_password:
+        return jsonify({"error": "Mevcut ve yeni sifre zorunludur."}), 400
+
+    if len(new_password) < 8:
+        return jsonify({"error": "Yeni sifre en az 8 karakter olmalidir."}), 400
+
+    if current_password == new_password:
+        return jsonify({"error": "Yeni sifre mevcut sifrenizden farkli olmalidir."}), 400
+
+    user = User.query.get(user_id)
+    if not user or not user.auth:
+        return jsonify({"error": "Kullanici bulunamadi."}), 404
+
+    if not bcrypt.checkpw(current_password.encode("utf-8"), user.auth.password_hash.encode("utf-8")):
+        return jsonify({"error": "Mevcut sifreniz yanlis."}), 401
+
+    user.auth.password_hash = bcrypt.hashpw(
+        new_password.encode("utf-8"),
+        bcrypt.gensalt()
+    ).decode("utf-8")
+    db.session.commit()
+
+    return jsonify({"message": "Sifreniz basariyla guncellendi."}), 200
+
+# ─────────────────────────────────────────
+# DELETE /api/user/profile/delete-account
+# Sifreyi dogrulayip hesabi kalici siler
+# ─────────────────────────────────────────
+@user_features_bp.route('/profile/delete-account', methods=['DELETE'])
+@jwt_required()
+def delete_account():
+    user_id = int(get_jwt_identity())
+    data = request.get_json() or {}
+    password = data.get("password") or ""
+
+    if not password:
+        return jsonify({"error": "Sifre zorunludur."}), 400
+
+    user = User.query.get(user_id)
+    if not user or not user.auth:
+        return jsonify({"error": "Kullanici bulunamadi."}), 404
+
+    if not bcrypt.checkpw(password.encode("utf-8"), user.auth.password_hash.encode("utf-8")):
+        return jsonify({"error": "Sifreniz yanlis."}), 401
+
+    # AuthUser silinince cascade ile her sey gider
+    db.session.delete(user.auth)
+    db.session.commit()
+
+    return jsonify({"message": "Hesabiniz kalici olarak silindi."}), 200
