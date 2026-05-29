@@ -1,0 +1,15 @@
+$kind: http-example
+request:
+  url: "{{base_url}}/"
+  method: GET
+response:
+  statusCode: 200
+  statusText: OK
+  body:
+    type: text
+    content: |-
+      {
+        "message": "KampusDestek API calisiyor!",
+        "version": "1.0.0"
+      }
+order: 1000

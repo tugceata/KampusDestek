@@ -1,0 +1,25 @@
+$kind: http-example
+request:
+  url: "{{base_url}}/api/auth/register"
+  method: POST
+  headers:
+    Content-Type: application/json
+  body:
+    type: text
+    content: |-
+      {
+        "email": "ogrenci@arel.edu.tr",
+        "password": "sifre123"
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  body:
+    type: text
+    content: |-
+      {
+        "message": "Kayıt başarılı.",
+        "user_id": 1,
+        "email": "ogrenci@arel.edu.tr"
+      }
+order: 1000
