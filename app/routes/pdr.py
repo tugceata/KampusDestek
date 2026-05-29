@@ -177,13 +177,24 @@ def create_identity_request():
         return jsonify({"error": "PDR veya Admin içerikleri için kimlik talep edilemez."}), 400
 
     if comment_id:
-        existing_request = IdentityRequest.query.filter_by(comment_id=comment_id).first()
+        existing_request = IdentityRequest.query.filter_by(
+            comment_id=comment_id,
+            requested_by=current_user_id
+        ).order_by(IdentityRequest.created_at.desc()).first()
     else:
-        existing_request = IdentityRequest.query.filter_by(post_id=post_id, comment_id=None).first()
-
-    if existing_request and getattr(existing_request.status, 'value', existing_request.status) != 'reddedildi':
-        return jsonify({"error": "Bu içerik için zaten sistemde aktif veya onaylanmış bir kimlik talebi bulunuyor."}), 400
-
+        existing_request = IdentityRequest.query.filter_by(
+            post_id=post_id,
+            comment_id=None,
+            requested_by=current_user_id
+        ).order_by(IdentityRequest.created_at.desc()).first()
+        
+    if existing_request:
+        status_val = getattr(existing_request.status, 'value', existing_request.status)
+        if status_val == 'beklemede':
+            return jsonify({
+                "error": "Bu içerik için bekleyen bir talebiniz var. Admin henüz incelemedi."
+            }), 400
+        
     new_request = IdentityRequest(
         requested_by=current_user_id,
         post_id=post_id,
