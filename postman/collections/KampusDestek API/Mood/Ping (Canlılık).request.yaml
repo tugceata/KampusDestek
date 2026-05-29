@@ -1,5 +1,0 @@
-$kind: http-request
-url: "{{base_url}}/api/mood/ping"
-method: GET
-examples: ./.resources/Ping (Canlılık).resources/examples
-order: 3000
