@@ -12,6 +12,9 @@ import Index from "./pages/Index";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import NotFound from "./pages/NotFound";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 
 // -- Öğrenci Sayfaları --
 import DashboardLayout from "./components/dashboard/DashboardLayout";
@@ -46,6 +49,11 @@ const App = () => (
           <Route path="/" element={<Index />} />
           <Route path="/giris" element={<LoginPage />} />
           <Route path="/kayit" element={<RegisterPage />} />
+          <Route path="/email-dogrula" element={<VerifyEmailPage />} />
+          <Route path="/sifre-sifirla" element={<ForgotPasswordPage />} />
+          <Route path="/sifre-yenile" element={<ResetPasswordPage />} />
+
+
 
           {/* ORTAK KORUMALI SAYFALAR (Öğrenci, PDR Uzmanı ve Admin Görebilir) */}
           <Route element={<ProtectedRoute allowedRoles={["ogrenci", "pdr_uzmani", "admin"]} />}>

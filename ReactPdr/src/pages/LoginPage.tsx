@@ -55,6 +55,17 @@ const handleLogin = async (e: React.FormEvent) => {
 
     } catch (error: any) {
       console.error("Giriş hatası:", error);
+
+      // Email doğrulanmamış: verify sayfasına yönlendir
+      if (error.response?.data?.requires_verification) {
+        toast({
+          title: "E-posta Doğrulanmamış",
+          description: "Hesabını aktive etmek için mailine gelen kodu gir.",
+        });
+        navigate("/email-dogrula", { state: { email } });
+        return;
+      }
+
       const errorMessage = error.response?.data?.error || error.response?.data?.message || "E-posta veya şifre hatalı!";
       toast({ title: "Giriş Başarısız", description: errorMessage, variant: "destructive" });
     } finally {
