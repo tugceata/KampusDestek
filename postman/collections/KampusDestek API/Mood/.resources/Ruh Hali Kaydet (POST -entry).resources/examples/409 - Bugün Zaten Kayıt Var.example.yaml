@@ -1,0 +1,24 @@
+$kind: http-example
+request:
+  url: "{{base_url}}/api/mood/entry"
+  method: POST
+  headers:
+    Content-Type: application/json
+    Authorization: Bearer {{token}}
+  body:
+    type: text
+    content: |-
+      {
+        "score": 4,
+        "note": "Bugün oldukça iyiyim."
+      }
+response:
+  statusCode: 409
+  statusText: Conflict
+  body:
+    type: text
+    content: |-
+      {
+        "error": "Bugün için zaten bir kayıt var."
+      }
+order: 4000

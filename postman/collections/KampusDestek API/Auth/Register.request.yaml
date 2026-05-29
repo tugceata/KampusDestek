@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{base_url}}/api/auth/register"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "ogrenci@arel.edu.tr",
+      "password": "sifre123"
+    }
+examples: ./.resources/Register.resources/examples
+order: 1000

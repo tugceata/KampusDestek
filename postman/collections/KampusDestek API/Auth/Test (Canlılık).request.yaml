@@ -1,0 +1,5 @@
+$kind: http-request
+url: "{{base_url}}/api/auth/test"
+method: GET
+examples: ./.resources/Test (Canlılık).resources/examples
+order: 3000
