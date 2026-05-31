@@ -5,11 +5,36 @@ import { Phone, RefreshCw, Mail } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const steps5421 = [
-  { count: 5, sense: "gör", desc: "Etrafında gördüğün 5 şey "  },
-  { count: 4, sense: "dokun", desc: "Dokunabildiğin 4 şey" },
-  { count: 3, sense: "duy", desc: "Duyduğun 3 ses" },
-  { count: 2, sense: "kokla", desc: "Koklayabildiğin 2 şey" },
-  { count: 1, sense: "tat", desc: "Tattığın 1 şey" },
+  {
+    count: 5,
+    sense: "gör",
+    desc: "Etrafında gördüğün 5 şey",
+    detail: "Etrafına bakın ve gözüne çarpan 5 farklı nesneyi fark et. Örneğin: masa, lamba, kalem, kitap, tavan."
+  },
+  {
+    count: 4,
+    sense: "dokun",
+    desc: "Dokunabildiğin 4 şey",
+    detail: "Dokunabildiğin 4 farklı yüzeyi hisset. Örneğin: oturduğun koltuk, kıyafetinin kumaşı, masa yüzeyi, saçın."
+  },
+  {
+    count: 3,
+    sense: "duy",
+    desc: "Duyduğun 3 ses",
+    detail: "Çevrendeki 3 farklı sesi duymaya odaklan. Örneğin: kuş sesi, trafik gürültüsü, kendi nefesin."
+  },
+  {
+    count: 2,
+    sense: "kokla",
+    desc: "Koklayabildiğin 2 şey",
+    detail: "Burnuna gelen 2 farklı kokuyu fark et. Örneğin: kahve kokusu, temizlik malzemesi, parfüm."
+  },
+  {
+    count: 1,
+    sense: "tat",
+    desc: "Tattığın 1 şey",
+    detail: "Ağzındaki 1 tadı fark et. Örneğin: suyun tadı, en son içtiğin çay veya sadece dişlerinin birbirine teması."
+  },
 ];
 
 // Her faz için süre (ms) ve sıradaki faz
@@ -106,19 +131,19 @@ export default function EmergencyPage() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.2 }}
       >
-    <div className="flex items-center justify-between mb-4">
-    <h2 className="font-display font-bold text-lg text-foreground">
-    Topraklama Tekniği (5-4-3-2-1)
-    </h2>
-    {groundingStep > 0 && (
-      <button
-        onClick={() => setGroundingStep(0)}
-        className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-      >
-        <RefreshCw className="relative flex items-center justify-center w-5 h-5 transition-transform duration-300 hover:text-primary hover:-translate-y-1 transition-all duration-500 hover:rotate-360 group-hover:scale-115" />
-      </button>
-    )}
-    </div>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="font-display font-bold text-lg text-foreground">
+            Topraklama Tekniği (5-4-3-2-1)
+          </h2>
+          {groundingStep > 0 && (
+            <button
+              onClick={() => setGroundingStep(0)}
+              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <RefreshCw className="relative flex items-center justify-center w-5 h-5 transition-transform duration-300 hover:text-primary hover:-translate-y-1 transition-all duration-500 hover:rotate-360 group-hover:scale-115" />
+            </button>
+          )}
+        </div>
         <div className="space-y-3">
           {steps5421.map((s, i) => (
             <button
@@ -132,9 +157,12 @@ export default function EmergencyPage() {
                   : "bg-muted/50 text-muted-foreground"
               }`}
             >
-              <span className="font-bold text-lg mr-3">{s.count}</span>
-              <span className="font-medium">{s.desc}</span>
-              {i < groundingStep && <span className="float-right">✓</span>}
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-lg">{s.count}</span>
+                <span className="font-medium flex-1 ml-3">{s.desc}</span>
+                {i < groundingStep && <span>✓</span>}
+              </div>
+              <p className="text-xs mt-2 opacity-75 ml-8">{s.detail}</p>
             </button>
           ))}
         </div>
@@ -155,7 +183,6 @@ export default function EmergencyPage() {
         <h2 className="font-display font-bold text-lg text-foreground mb-4">Kriz Hatları</h2>
         <div className="space-y-3">
           
-          {/* SİHİRLİ DOKUNUŞ 1: <a> yerine Link, href yerine to kullanıyoruz */}
           <Link
             to="/dashboard/iletisim"
             className="flex items-center justify-between p-4 bg-emergency/10 rounded-xl hover:bg-emergency/20 transition-colors hover:border-emergency/50 hover:shadow-lg hover:shadow-emergency/20 hover:-translate-y-1"
@@ -164,13 +191,11 @@ export default function EmergencyPage() {
               <p className="font-bold text-foreground">112 ALO Acil Destek</p>
               <p className="text-sm text-muted-foreground">7/24 Hizmet</p>
             </div>
-            {/* Tailwind'de w-15 h-15 standart değildir, onları w-12 h-12 yaptım ki tam yuvarlak çıksın */}
             <div className="w-12 h-12 rounded-full bg-emergency flex items-center justify-center">
               <Phone className="w-5 h-5 text-emergency-foreground" />
             </div>
           </Link>
 
-          {/* SİHİRLİ DOKUNUŞ 2 */}
           <Link
             to="/dashboard/iletisim"
             className="flex items-center justify-between p-4 bg-primary/10 rounded-xl hover:bg-primary/20 transition-colors hover:border-primary/50 hover:shadow-lg hover:shadow-primary/20 hover:-translate-y-1"
