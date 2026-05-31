@@ -30,6 +30,7 @@ services:
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
       - SMTP_USER=${SMTP_USER}
       - SMTP_PASSWORD=${SMTP_PASSWORD}
+      - TZ=Europe/Istanbul
     depends_on:
       db:
         # DB saglikliysa web baslar
