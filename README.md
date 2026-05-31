@@ -37,37 +37,71 @@ KampüsDestek, üniversite öğrencilerinin ruh sağlığını desteklemek amac�
 
 ---
 
-## 📁 Proje Yapısı
+##  Proje Yapısı
 
 ```
 KampusDestek/
-├── app/
-│   ├── __init__.py          # Flask app factory, blueprint kayıtları
-│   ├── config.py            # Veritabanı ve JWT yapılandırması
-│   ├── models.py            # SQLAlchemy ORM modelleri (14 tablo)
-│   └── routes/
-│       ├── __init__.py
-│       ├── auth.py          # Kayıt, giriş, profil (JWT)
-│       ├── mood.py          # Mood kaydet, haftalık, alert
-│       ├── forum.py         # Post CRUD, upvote, yorum, şikayet
-│       ├── blog.py          # PDR blog yazıları CRUD
-│       ├── motivation.py    # Motivasyon mesajları
-│       ├── pdr.py           # PDR paneli, istatistik, kimlik talep
-│       ├── admin.py         # Admin moderasyon, PDR oluşturma, ban
-│       ├── quiz.py          # Kişilik testleri
-│       └── user.py          # Kullanıcı profil görüntüleme
-├── migrations/              # Alembic migration dosyaları
-├── .env                     # Ortam değişkenleri (gitignore'da)
-├── .env.example             # Örnek ortam değişkenleri
-├── .gitignore
-├── requirements.txt
-├── run.py                   # Uygulama başlatıcı
+├── KampusDestek/                    # Backend (Flask)
+│   ├── app/
+│   │   ├── __init__.py              # App factory, blueprint kayıtları
+│   │   ├── config.py                # Veritabanı ve JWT yapılandırması
+│   │   ├── models.py                # SQLAlchemy ORM modelleri (14 tablo)
+│   │   ├── routes/
+│   │   │   ├── auth.py              # Kayıt, giriş, profil, uyarılar
+│   │   │   ├── mood.py              # Mood kaydet, haftalık, alert
+│   │   │   ├── forum.py             # Post CRUD, upvote, yorum, şikayet
+│   │   │   ├── blog.py              # PDR blog yazıları CRUD
+│   │   │   ├── motivation.py        # Motivasyon mesajları
+│   │   │   ├── pdr.py               # PDR paneli, istatistik, kimlik talep
+│   │   │   ├── admin.py             # Admin moderasyon, PDR oluşturma, ban
+│   │   │   ├── quiz.py              # Kişilik testleri
+│   │   │   ├── user.py              # Kullanıcı profil
+│   │   │   └── user_features.py     # Rozet, avatar özellikleri
+│   │   └── services/                # İş mantığı servisleri
+│   ├── migrations/                  # Alembic migration dosyaları
+│   ├── postman/                     # Postman test koleksiyonları
+│   ├── Dockerfile
+│   ├── docker-compose.yml
+│   ├── requirements.txt
+│   └── run.py                       # Uygulama başlatıcı
+├── ReactPdr/                        # Frontend (React + TypeScript)
+│   ├── src/
+│   │   ├── pages/
+│   │   │   ├── Index.tsx            # Landing page
+│   │   │   ├── LoginPage.tsx        # Giriş
+│   │   │   ├── RegisterPage.tsx     # Kayıt
+│   │   │   ├── VerifyEmailPage.tsx  # Email doğrulama
+│   │   │   ├── QuizListPage.tsx     # Test listesi
+│   │   │   ├── QuizPage.tsx         # Test çözme
+│   │   │   └── dashboard/
+│   │   │       ├── ogrenci_dashboard/
+│   │   │       │   ├── DashboardHome.tsx   # Ana sayfa + mood tracker
+│   │   │       │   ├── ForumPage.tsx       # Anonim forum
+│   │   │       │   ├── BlogPage.tsx        # Blog yazıları
+│   │   │       │   ├── EmergencyPage.tsx   # Acil destek
+│   │   │       │   └── ProfilePage.tsx     # Profil + rozetler
+│   │   │       ├── PDR_dashboard/
+│   │   │       │   ├── PdrDashboard.tsx    # PDR ana panel
+│   │   │       │   ├── PdrBlogManager.tsx  # Blog yönetimi
+│   │   │       │   └── PdrMotivationManager.tsx
+│   │   │       ├── admin_dashboard/
+│   │   │       │   └── AdminDashboard.tsx  # Admin panel
+│   │   │       └── ContactPage.tsx         # İletişim
+│   │   ├── components/              # Ortak UI bileşenleri
+│   │   ├── hooks/                   # Custom React hook'ları
+│   │   ├── config/                  # API yapılandırması
+│   │   └── lib/                     # Yardımcı fonksiyonlar
+│   ├── public/
+│   │   ├── avatars/                 # Avatar görselleri
+│   │   └── badges/                  # Rozet görselleri
+│   ├── package.json
+│   └── vite.config.ts
 └── README.md
 ```
 
 ---
 
-## 🗄️ Veritabanı Şeması
+## Veritabanı Şeması
 
 ### Tablolar (14 tablo)
 
@@ -109,7 +143,7 @@ Bu yapı sayesinde `auth_users` tablosuna erişen biri bile kimliği forum postl
 
 ---
 
-## 🔌 API Endpoint'leri
+## API Endpoint'leri
 
 ### Kimlik Doğrulama (`/api/auth`)
 
@@ -200,7 +234,7 @@ Bu yapı sayesinde `auth_users` tablosuna erişen biri bile kimliği forum postl
 
 ---
 
-## 🚀 Kurulum
+## Kurulum
 
 ### Gereksinimler
 
@@ -209,27 +243,20 @@ Bu yapı sayesinde `auth_users` tablosuna erişen biri bile kimliği forum postl
 - Node.js 18+ (frontend için)
 - Git
 
+### Projeyi Klonla
+
+```bash
+git clone https://github.com/tugceata/KampusDestek.git
+cd KampusDestek
+```
+
 ### Backend Kurulumu
 
 ```bash
-# 1. Repo'yu klonla
-git clone https://github.com/tugceata/KampusDestek.git
 cd KampusDestek
-
-# 2. Backend branch'ine geç
-git checkout suheda
-
-# 3. Bağımlılıkları kur
 pip install -r requirements.txt
-
-# 4. PostgreSQL'de veritabanı oluştur
-createdb -U postgres kampusdestek
-
-# 5. .env dosyasını oluştur
 cp .env.example .env
 # .env dosyasını kendi bilgilerinle doldur
-
-# 6. Uygulamayı başlat
 python run.py
 ```
 
@@ -239,7 +266,7 @@ Uygulama `http://localhost:5000` adresinde çalışacaktır.
 
 ```bash
 # Yeni terminal aç
-git checkout burc-frontend
+cd ReactPdr
 npm install
 npm run dev
 ```
